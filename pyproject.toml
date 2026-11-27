@@ -1,9 +1,24 @@
 [project]
 name = "commit-warden"
 version = "0.1.0"
-description = "Security guard for AI-written commits: fake packages, leaked secrets, poisoned MCP tools"
+description = "Security guard for AI coding agents: fake packages, leaked secrets, poisoned agent files, at commit, install and clone time"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
+keywords = ["security", "ai-agents", "slopsquatting", "prompt-injection", "mcp", "pre-commit", "claude-code", "codex", "cursor"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Topic :: Security",
+    "Topic :: Software Development :: Version Control :: Git",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://github.com/negimedhansh47-jpg/commit-warden"
+Issues = "https://github.com/negimedhansh47-jpg/commit-warden/issues"
 
 [project.scripts]
 warden = "commit_warden.cli:main"
