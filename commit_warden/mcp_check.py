@@ -117,7 +117,7 @@ def is_mcp_config(path):
 def check_config(path, text):
     """Return (findings, deps) for an MCP config file. deps go to the package check."""
     try:
-        data = json.loads(text.lstrip("﻿"))  # a BOM (PowerShell, Notepad) is not a reason to skip the check
+        data = json.loads(text.lstrip("\ufeff"))  # a BOM (PowerShell, Notepad) is not a reason to skip the check
     except ValueError:
         return [{"severity": "WARN", "where": path, "reason": "MCP config is not valid JSON"}], []
     servers = data.get("mcpServers") or data.get("servers") or {}

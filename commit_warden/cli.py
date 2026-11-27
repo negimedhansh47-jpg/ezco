@@ -23,7 +23,7 @@ def dependencies_in(path, text):
     name = Path(path).name
     if not is_dependency_file(path):
         return []
-    text = text.lstrip("﻿")  # PowerShell 5.1 and Notepad add a BOM; it broke the first name and all of JSON
+    text = text.lstrip("\ufeff")  # PowerShell 5.1 and Notepad add a BOM; it broke the first name and all of JSON
     if name.endswith(".txt"):
         return [(n, "pypi") for n in packages.parse_requirements(text)]
     try:

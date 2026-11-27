@@ -19,8 +19,8 @@ class ScanTests(unittest.TestCase):
         self.assertIn("prompt injection", reasons)
 
     def test_bom_from_powershell_or_notepad(self):
-        self.assertEqual(cli.dependencies_in("requirements.txt", "﻿reqeusts\n"), [("reqeusts", "pypi")])
-        self.assertEqual(cli.dependencies_in("package.json", '﻿{"dependencies": {"lodash": "1"}}'),
+        self.assertEqual(cli.dependencies_in("requirements.txt", "\ufeffreqeusts\n"), [("reqeusts", "pypi")])
+        self.assertEqual(cli.dependencies_in("package.json", '\ufeff{"dependencies": {"lodash": "1"}}'),
                          [("lodash", "npm")])
 
 
