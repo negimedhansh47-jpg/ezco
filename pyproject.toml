@@ -8,6 +8,9 @@ dependencies = []
 [project.scripts]
 warden = "commit_warden.cli:main"
 
+[tool.setuptools]
+packages = ["commit_warden"]
+
 [tool.setuptools.package-data]
 commit_warden = ["data/*.json"]
 

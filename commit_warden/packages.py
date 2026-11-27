@@ -29,6 +29,7 @@ def normalize(name):
 
 POPULAR_PYPI = [normalize(n) for n in json.loads(
     (Path(__file__).parent / "data" / "popular_pypi.json").read_text())]
+POPULAR_PYPI_SET = set(POPULAR_PYPI)  # fast "is it popular?" lookups
 
 
 # ---------- reading dependency files ----------
@@ -40,6 +41,9 @@ def parse_requirements(text):
         if not line or line.startswith("-"):  # skips -r, -e, --index-url lines
             continue
         name = re.split(r"[\s\[<>=!~;@]", line, maxsplit=1)[0]
+        # URLs, git links and local paths don't come from PyPI, so there is nothing to look up
+        if "://" in line or "@" in line or any(c in name for c in "/\\:"):
+            continue
         if name:
             names.append(name)
     return names
@@ -47,7 +51,10 @@ def parse_requirements(text):
 
 def parse_package_json(text):
     data = json.loads(text)
-    return list(data.get("dependencies", {})) + list(data.get("devDependencies", {}))
+    deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
+    # skip "file:", "link:", "workspace:", "npm:" aliases, git and GitHub ("user/repo") versions
+    return [name for name, version in deps.items()
+            if isinstance(version, str) and ":" not in version and "/" not in version]
 
 
 # ---------- talking to the registries ----------
@@ -116,25 +123,32 @@ def assess(name, ecosystem, info, now=None):
     if info["weekly_downloads"] is not None and info["weekly_downloads"] < LOW_DOWNLOADS:
         problems.append(("WARN", f"only {info['weekly_downloads']} downloads last week"))
     # shortcut: lookalike check is PyPI-only (no free npm top-list bundled yet); add npm list if time allows
-    if ecosystem == "pypi" and normalize(name) not in POPULAR_PYPI:
+    if ecosystem == "pypi" and normalize(name) not in POPULAR_PYPI_SET:
         match = difflib.get_close_matches(normalize(name), POPULAR_PYPI, n=1, cutoff=LOOKALIKE_CUTOFF)
         if match:
             problems.append(("WARN", f"name is very close to popular package '{match[0]}' - typo?"))
     return problems
 
 
+def info_missing_but_private(name, ecosystem, problems):
+    """Scoped npm packages (@company/x) are often private, so a 404 is not proof of an AI invention."""
+    return ecosystem == "npm" and name.startswith("@") and problems and problems[0][0] == "BLOCK"
+
+
 def check_one(name, ecosystem):
     """Look up one package and return its findings as dicts."""
     if not VALID_NAME[ecosystem].match(name):
-        problems = [("BLOCK", "not a valid package name")]
-    elif ecosystem == "pypi" and normalize(name) in POPULAR_PYPI:
+        problems = [("WARN", "not a valid package name")]
+    elif ecosystem == "pypi" and normalize(name) in POPULAR_PYPI_SET:
         problems = []  # top-5000 package: known to exist and not new, so skip the slow lookup
     else:
         try:
             info = (pypi_info if ecosystem == "pypi" else npm_info)(name)
             problems = assess(name, ecosystem, info)
-        except (urllib.error.URLError, TimeoutError) as error:
-            problems = [("WARN", f"could not reach registry ({error})")]
+        except Exception as error:  # network or registry trouble must never crash the commit
+            problems = [("WARN", f"could not check this package ({type(error).__name__})")]
+        if info_missing_but_private(name, ecosystem, problems):
+            problems = [("WARN", "not on public npm - fine if it is your private package")]
     return [{"severity": s, "where": f"{ecosystem} package '{name}'", "reason": r}
             for s, r in problems]
 

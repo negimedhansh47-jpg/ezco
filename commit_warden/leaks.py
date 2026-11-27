@@ -18,10 +18,17 @@ PATTERNS = {
 }
 COMPILED = {kind: re.compile(rx) for kind, rx in PATTERNS.items()}
 
-# Catches `password = "..."`-style assignments. Less certain, so only a WARN.
-GENERIC = re.compile(
-    r"""(?i)\b\w*?(password|passwd|secret|api_?key|token|auth)\w*\s*[:=]\s*["']([^"'\s]{8,})["']""")
-PLACEHOLDER = re.compile(r"(?i)your|example|xxxx|changeme|dummy|placeholder|^\$\{|^<")
+# Names that usually hold a secret. The name must END with the keyword,
+# so `db_password` matches but `tokenizer` and `author` don't.
+SECRET_NAME = r"\b[\w-]*?(password|passwd|pwd|secret|secret[_-]?key|api[_-]?key|access[_-]?key|private[_-]?key|token)s?\b"
+# `password = "..."` in any file. Less certain than a provider key, so only a WARN.
+GENERIC = re.compile(SECRET_NAME + r"""["']?\s*[:=]\s*["']([^"'\s]{8,})["']""", re.IGNORECASE)
+# `API_KEY=abc123` without quotes: only in config files, where code like `token = get()` can't appear.
+UNQUOTED = re.compile(r"^\s*(?:export\s+)?" + SECRET_NAME + r"\s*[:=]\s*([^\s\"'#]{8,})\s*$", re.IGNORECASE)
+CONFIG_FILE = re.compile(r"(^|[\\/])\.env[^\\/]*$|\.(ya?ml|ini|cfg|conf|properties)$", re.IGNORECASE)
+PLACEHOLDER = re.compile(r"(?i)your|example|xxxx|changeme|dummy|placeholder|redacted|fake|test|sample|\*\*\*|^\$|^<|^\{")
+
+IGNORE_MARK = "warden:ignore"  # put this in a comment to silence a line on purpose
 
 REVOKE_GUIDE = json.loads((Path(__file__).parent / "data" / "revoke_guide.json").read_text())
 
@@ -31,9 +38,13 @@ def mask(secret):
     return secret[:4] + "*" * 8
 
 
-def scan_text(text, filename):
+def scan_lines(lines, filename):
+    """lines = list of (line_number, text). Returns findings."""
     findings = []
-    for line_number, line in enumerate(text.splitlines(), start=1):
+    generic_rules = [GENERIC, UNQUOTED] if CONFIG_FILE.search(filename) else [GENERIC]
+    for line_number, line in lines:
+        if IGNORE_MARK in line:
+            continue
         where = f"{filename}:{line_number}"
         for kind, regex in COMPILED.items():
             for match in regex.finditer(line):
@@ -41,11 +52,26 @@ def scan_text(text, filename):
                 findings.append({"severity": "BLOCK", "where": where,
                                  "reason": f"{guide['name']} found ({mask(match.group())})",
                                  "fix": guide})
-        for match in GENERIC.finditer(line):
-            value = match.group(2)
-            already_found = any(regex.search(value) for regex in COMPILED.values())
-            if not already_found and not PLACEHOLDER.search(value):
-                findings.append({"severity": "WARN", "where": where,
-                                 "reason": f"possible hard-coded {match.group(1).lower()} ({mask(value)})",
-                                 "fix": REVOKE_GUIDE["generic"]})
+        for rule in generic_rules:
+            for match in rule.finditer(line):
+                value = match.group(2)
+                already_found = any(regex.search(value) for regex in COMPILED.values())
+                if not already_found and not PLACEHOLDER.search(value):
+                    findings.append({"severity": "WARN", "where": where,
+                                     "reason": f"possible hard-coded {match.group(1).lower()} ({mask(value)})",
+                                     "fix": REVOKE_GUIDE["generic"]})
     return findings
+
+
+def scan_text(text, filename):
+    return scan_lines(enumerate(text.splitlines(), start=1), filename)
+
+
+def redact(text):
+    """Replace every secret the rules can see, before text is sent to an LLM.
+    shortcut: only hides what the regexes catch; unusual secret formats would still be sent."""
+    for kind, regex in COMPILED.items():
+        text = regex.sub(f"[REDACTED:{kind}]", text)
+    for rule in (GENERIC, re.compile(UNQUOTED.pattern, re.IGNORECASE | re.MULTILINE)):
+        text = rule.sub(lambda m: m.group(0).replace(m.group(2), "[REDACTED]"), text)
+    return text

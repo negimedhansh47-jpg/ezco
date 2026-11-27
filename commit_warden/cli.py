@@ -1,53 +1,142 @@
-"""Command line entry point: `warden scan <files>`."""
+"""Command line: `warden scan <files or folders>`, `warden install`, `warden uninstall`.
+`warden hook` is what git runs before each commit."""
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
-from commit_warden import leaks, packages
+from commit_warden import deep, hook, leaks, mcp_check, packages
+
+SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", ".next"}
+
+
+def is_dependency_file(path):
+    name = Path(path).name
+    return name == "package.json" or (name.startswith("requirements") and name.endswith(".txt"))
 
 
 def dependencies_in(path, text):
     """Return (name, ecosystem) pairs from a dependency file, or [] for other files."""
-    name = Path(path).name
-    if name == "package.json":
-        return [(n, "npm") for n in packages.parse_package_json(text)]
-    if name.startswith("requirements") and name.endswith(".txt"):
+    if not is_dependency_file(path):
+        return []
+    if Path(path).name.endswith(".txt"):
         return [(n, "pypi") for n in packages.parse_requirements(text)]
-    return []
+    try:
+        return [(n, "npm") for n in packages.parse_package_json(text)]
+    except (ValueError, AttributeError):
+        return []  # empty or broken JSON: npm itself will complain about that
 
 
-def print_report(findings):
+def text_checks(lines, path):
+    return leaks.scan_lines(lines, path) + mcp_check.scan_lines(lines, path)
+
+
+def walk(paths, ignore):
+    """Yield every file under the given files/folders, skipping junk folders and .wardenignore."""
+    for p in paths:
+        if os.path.isdir(p):
+            # a folder you name yourself is always scanned, even if .wardenignore lists it
+            rules = [] if hook.is_ignored(os.path.join(p, "x"), ignore) else ignore
+            for root, dirs, files in os.walk(p):
+                dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+                for f in files:
+                    full = os.path.relpath(os.path.join(root, f))
+                    if not hook.is_ignored(full, rules):
+                        yield full
+        else:
+            yield p  # a file you name yourself is always scanned
+
+
+def scan(paths):
+    """Check whole files on disk. Returns (findings, deps, text for --deep)."""
+    findings, deps, review = [], [], []
+    for path in walk(paths, hook.ignore_patterns()):
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue  # binary or unreadable file
+        findings += text_checks(list(enumerate(text.splitlines(), start=1)), path)  # list: both checks read it
+        deps += dependencies_in(path, text)
+        if mcp_check.is_mcp_config(path):
+            config_findings, config_deps = mcp_check.check_config(path, text)
+            findings += config_findings
+            deps += config_deps
+        review.append(f"### {path}\n{text}")
+    return findings, deps, "\n".join(review)
+
+
+def staged():
+    """Check only what this commit adds. Returns (findings, deps, text for --deep)."""
+    ignore = hook.ignore_patterns()
+    findings, deps, review = [], [], []
+    for path, lines in hook.added_lines().items():
+        if hook.is_ignored(path, ignore):
+            continue
+        findings += text_checks(lines, path)
+        review.append(f"### {path}\n" + "\n".join(f"{n}: {t}" for n, t in lines))
+    for path in hook.staged_files():
+        if hook.is_ignored(path, ignore):
+            continue
+        if is_dependency_file(path):  # only packages this commit ADDS, so old ones aren't re-checked
+            old = set(dependencies_in(path, hook.head_text(path)))
+            deps += [d for d in dependencies_in(path, hook.staged_text(path)) if d not in old]
+        if mcp_check.is_mcp_config(path):
+            config_findings, config_deps = mcp_check.check_config(path, hook.staged_text(path))
+            findings += config_findings
+            deps += config_deps
+    return findings, deps, "\n".join(review)
+
+
+def print_report(findings, notes, in_hook):
     if not findings:
         print("commit-warden: all clear")
-        return
     for f in findings:
         print(f"[{f['severity']}] {f['where']}: {f['reason']}")
         if "fix" in f:
             if f["fix"]["url"]:
                 print(f"        revoke at: {f['fix']['url']}")
             print(f"        {f['fix']['steps']}")
+    for note in notes:
+        print(f"note: {note}")
     blocks = sum(f["severity"] == "BLOCK" for f in findings)
-    print(f"\n{len(findings)} problem(s), {blocks} blocking")
+    if findings:
+        print(f"\n{len(findings)} problem(s), {blocks} blocking")
+    if blocks and in_hook:
+        print("Commit blocked. Fix the BLOCK items above, or if one is a false alarm:\n"
+              "  - add '# warden:ignore' to that line, or add the path to .wardenignore\n"
+              "  - skip the check once: git commit --no-verify")
 
 
 def main(argv=None):
+    sys.stdout.reconfigure(errors="backslashreplace")  # odd filenames must never crash the report
     parser = argparse.ArgumentParser(prog="warden", description="Security guard for AI-written commits")
     sub = parser.add_subparsers(dest="command", required=True)
-    scan = sub.add_parser("scan", help="scan files")
-    scan.add_argument("files", nargs="+")
+    scan_cmd = sub.add_parser("scan", help="scan files or folders now")
+    scan_cmd.add_argument("paths", nargs="*", default=["."])
+    scan_cmd.add_argument("--deep", action="store_true", help="also ask an LLM (needs GROQ_API_KEY)")
+    hook_cmd = sub.add_parser("hook", help="what git runs before each commit")
+    hook_cmd.add_argument("--deep", action="store_true")
+    install_cmd = sub.add_parser("install", help="turn on the check for every commit in this repo")
+    install_cmd.add_argument("--force", action="store_true", help="replace an existing pre-commit hook")
+    sub.add_parser("uninstall", help="remove the commit-warden hook")
     args = parser.parse_args(argv)
 
-    findings, deps = [], []
-    for path in args.files:
-        try:
-            text = Path(path).read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue  # binary file (image, zip...), nothing to read
-        findings += leaks.scan_text(text, path)
-        deps += dependencies_in(path, text)
-    findings += packages.check_packages(deps)
-    print_report(findings)
+    if args.command == "install":
+        return hook.install(args.force) or 0
+    if args.command == "uninstall":
+        return hook.uninstall() or 0
+
+    in_hook = args.command == "hook"
+    findings, deps, review_text = staged() if in_hook else scan(args.paths)
+    findings += packages.check_packages(sorted(set(deps)))
+    notes = []
+    # git can't pass flags to a hook, so deep mode in a commit is turned on with WARDEN_DEEP=1
+    if (args.deep or os.environ.get("WARDEN_DEEP") == "1") and review_text:
+        deep_findings, note = deep.review(review_text)
+        findings += deep_findings
+        notes.append(note)
+    print_report(findings, notes, in_hook)
     # exit code 1 tells git to stop the commit
     return 1 if any(f["severity"] == "BLOCK" for f in findings) else 0
 
