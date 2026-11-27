@@ -1,0 +1,11 @@
+# AI tools, libraries, APIs and data used
+
+| Tool / library / API | Type | What it was used for |
+|---|---|---|
+| Claude Code (Anthropic, Claude Opus 5.5) | AI coding assistant | Idea research, planning, writing code and tests with Medhansh |
+| Python standard library (`urllib`, `difflib`, `concurrent.futures`, `unittest`) | Built-in | HTTP calls, lookalike-name matching, parallel lookups, tests |
+| PyPI JSON API (`pypi.org/pypi/<name>/json`) | Public API | Checking whether a Python package exists and when it was first released |
+| pypistats.org API | Public API | Recent download counts for Python packages |
+| npm registry (`registry.npmjs.org`) | Public API | Checking whether an npm package exists and when it was created |
+| npm downloads API (`api.npmjs.org`) | Public API | Weekly download counts for npm packages |
+| top-pypi-packages (hugovk) | Public dataset | List of popular PyPI names for the lookalike-name check |

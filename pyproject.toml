@@ -1,0 +1,16 @@
+[project]
+name = "commit-warden"
+version = "0.1.0"
+description = "Security guard for AI-written commits: fake packages, leaked secrets, poisoned MCP tools"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+warden = "commit_warden.cli:main"
+
+[tool.setuptools.package-data]
+commit_warden = ["data/*.json"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

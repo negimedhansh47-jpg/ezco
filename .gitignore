@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+.env
+
+# personal notes / AI session files, not needed to run the tool
+CLAUDE.md
+constant-context/
+.claude/

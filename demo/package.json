@@ -1,0 +1,10 @@
+{
+  "name": "demo-app",
+  "dependencies": {
+    "express": "^4.19.0",
+    "react-super-auth-validator-x": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0"
+  }
+}

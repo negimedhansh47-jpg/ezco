@@ -1,0 +1,6 @@
+# Demo file: pretend an AI agent wrote this
+requests>=2.31
+flask==3.0.0
+requets
+fastapi-auth-helper-pro
+numpy
