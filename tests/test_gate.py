@@ -62,6 +62,14 @@ class InstallAgent(unittest.TestCase):
             self.assertEqual(data["hooks"]["PreToolUse"][0]["matcher"], "Bash|PowerShell")
             self.assertNotIn("\\", data["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
 
+    def test_uninstall_removes_only_our_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            path.write_text(json.dumps({"permissions": {"allow": ["Read"]}}), encoding="utf-8")
+            gate.install_agent(path)
+            gate.uninstall_agent(path)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"permissions": {"allow": ["Read"]}})
+
     def test_old_bash_only_install_is_upgraded(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "settings.json"

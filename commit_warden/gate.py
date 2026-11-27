@@ -101,6 +101,24 @@ def hook_command():
     return f'{python if " " not in python else chr(34) + python + chr(34)} -m commit_warden agent-hook; exit $LASTEXITCODE'
 
 
+def uninstall_agent(settings_path=Path(".claude") / "settings.json"):
+    """Remove only our PreToolUse entry; everything else in the settings file stays."""
+    if not settings_path.exists():
+        return
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    pre = settings.get("hooks", {}).get("PreToolUse", [])
+    kept = [e for e in pre if not any("commit_warden agent-hook" in h.get("command", "") for h in e.get("hooks", []))]
+    if len(kept) == len(pre):
+        return
+    settings["hooks"]["PreToolUse"] = kept
+    if not kept:
+        del settings["hooks"]["PreToolUse"]
+        if not settings["hooks"]:
+            del settings["hooks"]
+    settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    print(f"commit-warden: agent gate removed from {settings_path}")
+
+
 def install_agent(settings_path=Path(".claude") / "settings.json"):
     """Add the PreToolUse hook to this project's Claude Code settings, keeping what is there."""
     settings = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}

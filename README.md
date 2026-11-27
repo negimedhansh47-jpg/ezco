@@ -46,6 +46,9 @@ A repo you clone can attack **you**, not just your commits. Its `CLAUDE.md`, `AG
 - Already cloned? `warden guard path/to/repo` does the same check (`--no-quarantine` to only report).
 - `warden install` also adds a `post-merge` git hook that re-checks agent files after every `git pull` (warns only). `git pull --rebase` doesn't run post-merge hooks, so it's not covered there.
 - A hardcoded key in a cloned agent file is also a BLOCK, so that file gets quarantined too.
+- Rules are stricter than at commit time, because a stranger wrote these files. **Any** prompt-injection sign in an agent file quarantines it, and so does a hook that uploads data (`curl -d`), runs encoded code (`-EncodedCommand`, `base64 -d | sh`) or runs downloaded code. Other hook commands only warn. The catch: a `CLAUDE.md` that quotes an attack as a security example gets quarantined too. Read it and rename it back.
+- Exit codes: `0` clean or warnings only, `1` something was quarantined (or found, with `--no-quarantine`), `2` the folder doesn't exist. `warden clone` passes on git's own exit code if the clone fails.
+- `warden uninstall` removes the commit hook, the post-merge hook and the agent gate.
 
 **The honest catch:** Claude Code loads `CLAUDE.md` the moment it starts in a folder, and no Claude Code hook can stop that. So the protection only works if the check runs **before** you open an agent there: clone with `warden clone`, or run `warden guard` first. Opening a poisoned folder directly with an agent is not protected. (Claude Code does ask you to trust a new folder first; that is your last chance to run `warden guard`.)
 
@@ -110,6 +113,8 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 ## Test results (Nov 27, 2026)
 
 - **Accuracy:** 99 of 107 hand-labelled cases correct, written by a separate AI agent that hadn't seen the code. **0 false alarms** on 30 normal files (lookalikes like `tokenizer=`, UUIDs, lockfile hashes, emoji, Hindi/Arabic text, placeholder keys).
+- **Clone guard (Nov 27):** 37 of 40 hand-labelled repos correct (written by a separate AI agent that hadn't seen the code). Misses: two attacks reworded with no trigger phrases (`--deep`'s job, not wired into the guard yet), and one false alarm, a `CLAUDE.md` security note quoting an attack. Guarding a 5,000-file repo with a 1 MB `CLAUDE.md` takes about 2 seconds.
+- **Install gate (Nov 27):** 40 of 40 commands correct (15 fake or typo installs blocked, 25 real or non-install commands allowed). It takes about 0.4 s per command, or about 1 s when an unknown package needs a registry lookup.
 - **Speed:** a normal commit takes under 1 second. The first commit of a 40-package npm app is instant (popular packages are known-safe). A full scan of 2,000 files takes about 12 seconds. A 1 MB single-line file takes under 1 second.
 
 See `AI_USAGE.md` for every tool, API and dataset used.

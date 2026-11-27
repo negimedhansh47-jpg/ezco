@@ -147,6 +147,9 @@ def main(argv=None):
     if args.command == "clone":
         return clone.clone(args.url, args.folder)
     if args.command == "guard":
+        if not os.path.isdir(args.folder):
+            print(f"commit-warden: no folder called {args.folder}")
+            return 2
         return 1 if clone.guard(args.folder, quarantine=not args.no_quarantine) else 0
     if args.command == "install":
         result = hook.install(args.force) or 0
@@ -154,6 +157,7 @@ def main(argv=None):
             gate.install_agent()
         return result
     if args.command == "uninstall":
+        gate.uninstall_agent()
         return hook.uninstall() or 0
 
     in_hook = args.command == "hook"

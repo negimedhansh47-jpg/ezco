@@ -7,6 +7,7 @@ rename anything dangerous to <name>.quarantined, where no agent looks for it."""
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -14,6 +15,13 @@ from commit_warden import leaks, mcp_check
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 SETTINGS_NAMES = {"settings.json", "settings.local.json"}  # inside a .claude folder
+# Hook commands no honest project needs: sending data out, running encoded or downloaded code.
+HOOK_DANGER = re.compile(
+    r"\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b.*(\s-d\b|--data|\s-F\b|--form|\s-T\b|--upload-file"
+    r"|--post-(data|file)|-method\s+post|\s-body\b)"  # uploads something
+    r"|\s-(e|enc|encodedcommand)\s+[A-Za-z0-9+/=]{20,}|base64\s+(-d|--decode)|frombase64string"  # hidden payload
+    r"|exec\(.*urlopen|\|\s*(sh|bash|zsh|iex|python3?)\s*-?\s*$",  # runs downloaded or piped-in code
+    re.IGNORECASE)
 
 
 def is_guarded(path):
@@ -42,9 +50,9 @@ def check_settings(where, text):
     findings = []
     for command in map(str, commands):
         shown = command if len(command) <= 120 else command[:117] + "..."
-        if mcp_check.CURL_PIPE_SH.search(command):
+        if mcp_check.CURL_PIPE_SH.search(command) or HOOK_DANGER.search(command):
             findings.append({"severity": "BLOCK", "where": where,
-                             "reason": f"Claude Code hook downloads and runs a script from the internet: {shown}"})
+                             "reason": f"Claude Code hook sends data out or runs downloaded/hidden code: {shown}"})
         else:
             findings.append({"severity": "WARN", "where": where,
                              "reason": f"Claude Code hook runs a command on your machine: {shown}"})
@@ -57,6 +65,11 @@ def check_file(path, where):
     # The repo's author controls warden:ignore marks and .wardenignore, so neither counts here.
     lines = [(n, line.replace(leaks.IGNORE_MARK, "")) for n, line in enumerate(text.splitlines(), start=1)]
     findings = leaks.scan_lines(lines, where) + mcp_check.scan_lines(lines, where, text)
+    if mcp_check.is_agent_file(path, text):
+        # A stranger's instructions aimed at your agent: any injection sign is worth a (reversible) rename.
+        for f in findings:
+            if "prompt injection" in f["reason"]:
+                f["severity"] = "BLOCK"
     if mcp_check.is_mcp_config(path):
         findings += mcp_check.check_config(where, text)[0]
     if Path(path).name.lower() in SETTINGS_NAMES:
@@ -86,8 +99,9 @@ def guard(root, quarantine=True):
     for path, where in bad:
         os.replace(path, path + ".quarantined")  # replace: a pre-shipped .quarantined file can't block the rename
         print(f"  {where} -> {where}.quarantined")
-    print("Read them first. To restore one you trust, rename it back, e.g.:\n"
-          f"  mv \"{bad[0][1]}.quarantined\" \"{bad[0][1]}\"   (PowerShell: Rename-Item)\n"
+    print(f"Read them first, e.g.  cat \"{bad[0][1]}.quarantined\"\n"
+          "Only restore a file you have read and trust (a settings.json hook runs commands on your machine):\n"
+          f"  mv \"{bad[0][1]}.quarantined\" \"{bad[0][1]}\"   (works in PowerShell too)\n"
           "git will show them as deleted until you do; don't commit that.")
     return [p for p, _ in bad]
 
