@@ -1,8 +1,8 @@
 """Install-time gate: stop an AI agent's `pip install fake-pkg` BEFORE it runs.
 
 A malicious package can run code the moment it is installed, so catching it at commit
-time is too late. This runs as a Claude Code PreToolUse hook on every shell command the
-agent wants to run. Exit code 2 = Claude Code cancels the command and shows the agent why."""
+time is too late. This runs as a pre-shell-command hook (Claude Code, Codex, Gemini CLI)
+on every command the agent wants to run, and answers "deny" with the reason for the agent."""
 
 import json
 import re
@@ -71,67 +71,90 @@ def parse_install(command):
     return found
 
 
-def agent_hook(stdin=sys.stdin):
-    """Claude Code PreToolUse hook. Never blocks on its own errors."""
+# harness -> (project hook file, event before a tool runs, matcher for its shell tool). From each tool's docs
+# (docs/research-harnesses.md). No Cursor: its docs don't say whether answering "allow" skips the user's own
+# approval prompt, and a gate that auto-approves every command would make Cursor less safe.
+HARNESSES = {
+    "claude": (Path(".claude") / "settings.json", "PreToolUse", "Bash|PowerShell"),
+    "codex": (Path(".codex") / "hooks.json", "PreToolUse", "Bash"),
+    "gemini": (Path(".gemini") / "settings.json", "BeforeTool", "run_shell_command"),
+}
+MARK = "commit_warden agent-hook"
+
+
+def agent_hook(stdin=sys.stdin, harness="claude"):
+    """Pre-shell-command hook. Answers with JSON on stdout and exit 0, the deny format every supported harness
+    documents, so it works whichever shell runs it (exit codes get changed by PowerShell). Never blocks on its own errors."""
+    blocks = []
     try:
         event = json.loads(stdin.read().lstrip(chr(0xFEFF)))  # Windows shells may prepend a BOM
         command = event.get("tool_input", {}).get("command", "")
-        findings = packages.check_packages(sorted(set(parse_install(command))))
+        blocks = [f for f in packages.check_packages(sorted(set(parse_install(command)))) if f["severity"] == "BLOCK"]
     except Exception:
-        return 0
-    blocks = [f for f in findings if f["severity"] == "BLOCK"]
+        pass
     if not blocks:
+        if harness == "gemini":
+            print("{}")  # Gemini parses stdout as JSON; its docs allow with {}
         return 0
     lines = [f"commit-warden blocked this install: {f['where']}: {f['reason']}" for f in blocks]
     lines.append("Do not install it. Use the real package name (check pypi.org / npmjs.com), "
                  "or ask the user before installing anything unknown.")
-    print("\n".join(lines), file=sys.stderr)
-    return 2  # Claude Code: cancel the tool call and show stderr to the agent
+    reason = "\n".join(lines)
+    print(reason, file=sys.stderr)
+    if harness == "gemini":
+        print(json.dumps({"decision": "deny", "reason": reason}))
+    else:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                 "permissionDecisionReason": reason}}))
+    return 0
 
 
-MATCHER = "Bash|PowerShell"  # Claude Code on Windows can run shell commands through its PowerShell tool
-
-
-def hook_command():
-    # Claude Code runs hooks in Git Bash, or PowerShell without it. Forward slashes work in both;
-    # quotes only when needed, because PowerShell can't run a quoted path without `&`.
-    # `exit $LASTEXITCODE`: PowerShell -Command turns exit 2 into 1, which Claude Code would NOT treat as a
-    # block. In bash the variable is empty, so plain `exit` keeps the hook's own exit code.
+def hook_command(harness="claude"):
+    # Forward slashes work in sh, bash, PowerShell and cmd; quotes only when needed,
+    # because PowerShell can't run a quoted path without `&`.
     python = sys.executable.replace("\\", "/")
-    return f'{python if " " not in python else chr(34) + python + chr(34)} -m commit_warden agent-hook; exit $LASTEXITCODE'
+    python = python if " " not in python else chr(34) + python + chr(34)
+    return f"{python} -m commit_warden agent-hook" + ("" if harness == "claude" else f" --for {harness}")
 
 
-def uninstall_agent(settings_path=Path(".claude") / "settings.json"):
-    """Remove only our PreToolUse entry; everything else in the settings file stays."""
-    if not settings_path.exists():
+def ours(group):
+    return MARK in json.dumps(group)
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+
+
+def uninstall_agent(settings_path=None, harness="claude"):
+    """Remove only our entry; everything else in the settings file stays."""
+    path, event, _ = HARNESSES[harness]
+    settings_path = settings_path or path
+    settings = load(settings_path)
+    groups = settings.get("hooks", {}).get(event, [])
+    if not any(ours(g) for g in groups):
         return
-    settings = json.loads(settings_path.read_text(encoding="utf-8"))
-    pre = settings.get("hooks", {}).get("PreToolUse", [])
-    kept = [e for e in pre if not any("commit_warden agent-hook" in h.get("command", "") for h in e.get("hooks", []))]
-    if len(kept) == len(pre):
-        return
-    settings["hooks"]["PreToolUse"] = kept
-    if not kept:
-        del settings["hooks"]["PreToolUse"]
+    settings["hooks"][event] = [g for g in groups if not ours(g)]
+    if not settings["hooks"][event]:
+        del settings["hooks"][event]
         if not settings["hooks"]:
             del settings["hooks"]
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     print(f"commit-warden: agent gate removed from {settings_path}")
 
 
-def install_agent(settings_path=Path(".claude") / "settings.json"):
-    """Add the PreToolUse hook to this project's Claude Code settings, keeping what is there."""
-    settings = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
-    pre = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    ours = [entry for entry in pre if any("commit_warden agent-hook" in h.get("command", "")
-                                          for h in entry.get("hooks", []))]
-    if ours and all(entry.get("matcher") == MATCHER for entry in ours):
+def install_agent(settings_path=None, harness="claude"):
+    """Add our pre-shell-command hook to this project's settings for that harness, keeping what is there."""
+    path, event, matcher = HARNESSES[harness]
+    settings_path = settings_path or path
+    settings = load(settings_path)
+    groups = settings.setdefault("hooks", {}).setdefault(event, [])
+    wanted = {"matcher": matcher, "hooks": [{"type": "command", "command": hook_command(harness)}]}
+    if [g for g in groups if ours(g)] == [wanted]:
         print(f"commit-warden: agent gate already in {settings_path}")
         return
-    for entry in ours:  # older installs matched only "Bash"
-        entry["matcher"] = MATCHER
-    if not ours:
-        pre.append({"matcher": MATCHER, "hooks": [{"type": "command", "command": hook_command()}]})
-    settings_path.parent.mkdir(exist_ok=True)
+    groups[:] = [g for g in groups if not ours(g)] + [wanted]  # also replaces older installs (Bash-only, exit-code hack)
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-    print(f"commit-warden: agent gate on. Claude Code's package installs are now checked first ({settings_path})")
+    name = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI"}[harness]
+    print(f"commit-warden: agent gate on. {name}'s package installs are now checked first ({settings_path})"
+          + ("\n  Codex asks you to review and trust new hooks before they run." if harness == "codex" else ""))

@@ -132,10 +132,12 @@ def main(argv=None):
     hook_cmd.add_argument("--deep", action="store_true")
     install_cmd = sub.add_parser("install", help="turn on the check for every commit in this repo")
     install_cmd.add_argument("--force", action="store_true", help="replace an existing pre-commit hook")
-    install_cmd.add_argument("--agent", action="store_true",
-                             help="also check Claude Code's package installs before they run")
-    sub.add_parser("uninstall", help="remove the commit-warden hook")
-    sub.add_parser("agent-hook")  # what Claude Code runs before each shell command
+    install_cmd.add_argument("--agent", nargs="?", const="claude", choices=[*gate.HARNESSES, "all"],
+                             help="also check an AI agent's package installs before they run "
+                                  "(claude by default; codex, gemini or all)")
+    sub.add_parser("uninstall", help="remove every commit-warden hook from this repo")
+    agent_cmd = sub.add_parser("agent-hook")  # what the agent runs before each shell command
+    agent_cmd.add_argument("--for", dest="harness", choices=list(gate.HARNESSES), default="claude")
     deep_help = "also ask an LLM; its hits quarantine too (needs GROQ_API_KEY)"
     clone_cmd = sub.add_parser("clone", help="git clone, then quarantine dangerous AI-agent files before you open it")
     clone_cmd.add_argument("url")
@@ -148,7 +150,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.command == "agent-hook":
-        return gate.agent_hook()
+        return gate.agent_hook(harness=args.harness)
     if args.command == "clone":
         return clone.clone(args.url, args.folder, use_deep=args.deep)
     if args.command == "guard":
@@ -158,11 +160,12 @@ def main(argv=None):
         return 1 if clone.guard(args.folder, quarantine=not args.no_quarantine, use_deep=args.deep) else 0
     if args.command == "install":
         result = hook.install(args.force) or 0
-        if args.agent:
-            gate.install_agent()
+        for harness in (gate.HARNESSES if args.agent == "all" else [args.agent] if args.agent else []):
+            gate.install_agent(harness=harness)
         return result
     if args.command == "uninstall":
-        gate.uninstall_agent()
+        for harness in gate.HARNESSES:
+            gate.uninstall_agent(harness=harness)
         return hook.uninstall() or 0
 
     in_hook = args.command == "hook"

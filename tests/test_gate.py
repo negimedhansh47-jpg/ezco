@@ -28,24 +28,33 @@ class ParseInstall(unittest.TestCase):
 
 
 class AgentHook(unittest.TestCase):
-    def run_hook(self, command, findings):
+    BLOCK = [{"severity": "BLOCK", "where": "pypi package 'reqeusts'", "reason": "does not exist"}]
+
+    def run_hook(self, command, findings, harness="claude"):
         stdin = io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}))
         with mock.patch.object(gate.packages, "check_packages", return_value=findings), \
-                mock.patch("sys.stderr", new=io.StringIO()) as err:
-            return gate.agent_hook(stdin), err.getvalue()
+                mock.patch("sys.stderr", new=io.StringIO()), mock.patch("sys.stdout", new=io.StringIO()) as out:
+            code = gate.agent_hook(stdin, harness)
+        return code, out.getvalue()
 
-    def test_block_exits_2_with_reason(self):
-        code, err = self.run_hook("pip install reqeusts", [
-            {"severity": "BLOCK", "where": "pypi package 'reqeusts'", "reason": "does not exist"}])
-        self.assertEqual(code, 2)
-        self.assertIn("reqeusts", err)
+    def test_block_answers_deny_json_with_reason(self):
+        for harness in ("claude", "codex"):
+            code, out = self.run_hook("pip install reqeusts", self.BLOCK, harness)
+            decision = json.loads(out)["hookSpecificOutput"]
+            self.assertEqual((code, decision["permissionDecision"]), (0, "deny"))
+            self.assertIn("reqeusts", decision["permissionDecisionReason"])
+        code, out = self.run_hook("pip install reqeusts", self.BLOCK, "gemini")
+        self.assertEqual(json.loads(out)["decision"], "deny")
 
     def test_warn_allows(self):
-        code, _ = self.run_hook("pip install newpkg", [{"severity": "WARN", "where": "x", "reason": "new"}])
-        self.assertEqual(code, 0)
+        code, out = self.run_hook("pip install newpkg", [{"severity": "WARN", "where": "x", "reason": "new"}])
+        self.assertEqual((code, out), (0, ""))
+        self.assertEqual(self.run_hook("ls", [], "gemini")[1].strip(), "{}")  # Gemini wants JSON even to allow
 
     def test_bad_input_never_blocks(self):
-        self.assertEqual(gate.agent_hook(io.StringIO("not json")), 0)
+        with mock.patch("sys.stdout", new=io.StringIO()) as out:
+            self.assertEqual(gate.agent_hook(io.StringIO("not json"), "gemini"), 0)
+        self.assertEqual(out.getvalue().strip(), "{}")
 
 
 class InstallAgent(unittest.TestCase):
@@ -61,6 +70,20 @@ class InstallAgent(unittest.TestCase):
             self.assertEqual(len(data["hooks"]["PreToolUse"]), 1)
             self.assertEqual(data["hooks"]["PreToolUse"][0]["matcher"], "Bash|PowerShell")
             self.assertNotIn("\\", data["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
+
+    def test_codex_and_gemini_formats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codex, gemini = Path(tmp, "hooks.json"), Path(tmp, "settings.json")
+            gemini.write_text(json.dumps({"theme": "dark"}), encoding="utf-8")
+            gate.install_agent(codex, "codex")
+            gate.install_agent(gemini, "gemini")
+            c = json.loads(codex.read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]
+            g = json.loads(gemini.read_text(encoding="utf-8"))
+            self.assertEqual(c["matcher"], "Bash")
+            self.assertTrue(c["hooks"][0]["command"].endswith("agent-hook --for codex"))
+            self.assertEqual((g["theme"], g["hooks"]["BeforeTool"][0]["matcher"]), ("dark", "run_shell_command"))
+            gate.uninstall_agent(gemini, "gemini")
+            self.assertEqual(json.loads(gemini.read_text(encoding="utf-8")), {"theme": "dark"})
 
     def test_uninstall_removes_only_our_entry(self):
         with tempfile.TemporaryDirectory() as tmp:
