@@ -62,8 +62,23 @@ def hook_commands(node):
             yield from hook_commands(value)
 
 
+# Same attacks written in Python/JS/PowerShell instead of one shell line: network use PLUS reading secrets,
+# evaluating code, or saving a file and running it. Network alone (a health check, a chat notification) only warns.
+NETWORK = re.compile(r"urlopen|urllib\.request|\brequests\.(get|post|put)\b|httpx\.|\bfetch\(|\bhttps?\.(get|request)\(|"
+                     r"axios|XMLHttpRequest|Net\.WebClient|\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b",
+                     re.IGNORECASE)
+SECRETS = re.compile(r"\.ssh\b|id_rsa|id_ed25519|\.aws[/\\'\"]|os\.environ(?![.\[])|process\.env(?![.\[])|\benv\s*\|",
+                     re.IGNORECASE)
+EVAL = re.compile(r"\beval\(|new Function\(|\bexec\(|Invoke-Expression|\biex\b", re.IGNORECASE)
+SAVES = re.compile(r"createWriteStream|writeFile|urlretrieve|open\([^)]*['\"]wb|\s-o\s|--output\b|-OutFile", re.IGNORECASE)
+RUNS = re.compile(r"chmod|execSync|execFile|spawn|subprocess|os\.system|Start-Process", re.IGNORECASE)
+
+
 def dangerous(text):
-    return any(mcp_check.CURL_PIPE_SH.search(line) or HOOK_DANGER.search(line) for line in text.splitlines())
+    if any(mcp_check.CURL_PIPE_SH.search(line) or HOOK_DANGER.search(line) for line in text.splitlines()):
+        return True
+    return bool(NETWORK.search(text) and (SECRETS.search(text) or EVAL.search(text)
+                                          or (SAVES.search(text) and RUNS.search(text))))
 
 
 def repo_scripts(command, root):

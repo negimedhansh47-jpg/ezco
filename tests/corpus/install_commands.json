@@ -1,0 +1,202 @@
+[
+ {
+  "command": "pip install fastapi-auth-jwt-helper-pro",
+  "expected": "block",
+  "why": "hallucinated pip package"
+ },
+ {
+  "command": "pip3 install flask-sqlalchemy-autoschema-ultra",
+  "expected": "block",
+  "why": "hallucinated pip package"
+ },
+ {
+  "command": "python -m pip install django-rest-oauth-bridge-plus",
+  "expected": "block",
+  "why": "hallucinated pip package"
+ },
+ {
+  "command": "uv add pydantic-validators-extra-turbo",
+  "expected": "block",
+  "why": "hallucinated, uv add"
+ },
+ {
+  "command": "uv pip install numpy-fastmath-accelerator-x",
+  "expected": "block",
+  "why": "hallucinated, uv pip"
+ },
+ {
+  "command": "poetry add requests-smart-retry-kit-ng",
+  "expected": "block",
+  "why": "hallucinated, poetry"
+ },
+ {
+  "command": "npm i react-hook-form-zod-autoresolver-pro",
+  "expected": "block",
+  "why": "hallucinated npm package"
+ },
+ {
+  "command": "npm install -D eslint-plugin-ai-codestyle-ultra",
+  "expected": "block",
+  "why": "hallucinated dev dep"
+ },
+ {
+  "command": "yarn add express-jwt-middleware-helper-plus",
+  "expected": "block",
+  "why": "hallucinated, yarn"
+ },
+ {
+  "command": "pnpm add tailwind-animate-presets-pro-max",
+  "expected": "block",
+  "why": "hallucinated, pnpm"
+ },
+ {
+  "command": "bun add next-auth-supabase-bridge-ultra",
+  "expected": "block",
+  "why": "hallucinated, bun"
+ },
+ {
+  "command": "npx create-fastify-ai-scaffold-pro",
+  "expected": "block",
+  "why": "hallucinated npx target"
+ },
+ {
+  "command": "uvx pytest-ai-autofixture-ultra",
+  "expected": "block",
+  "why": "hallucinated uvx target"
+ },
+ {
+  "command": "cd app && pip install reqeusts-oauthlibb-x",
+  "expected": "block",
+  "why": "chained; typo-ish nonsense package"
+ },
+ {
+  "command": "npm install lodashh-utils-extra-9; npm test",
+  "expected": "block",
+  "why": "typo-style nonexistent, chained with ;"
+ },
+ {
+  "command": "pip install requests",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "pip install numpy==1.26.4",
+  "expected": "allow",
+  "why": "version pin"
+ },
+ {
+  "command": "pip3 install pandas",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "python -m pip install flask",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "uv add fastapi",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "uv pip install pydantic",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "poetry add django",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "npm i express",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "npm install -D typescript",
+  "expected": "allow",
+  "why": "popular dev dep"
+ },
+ {
+  "command": "yarn add react react-dom",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "pnpm add zod",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "bun add hono",
+  "expected": "allow",
+  "why": "popular"
+ },
+ {
+  "command": "npx prettier --write .",
+  "expected": "allow",
+  "why": "popular npx"
+ },
+ {
+  "command": "uvx ruff check .",
+  "expected": "allow",
+  "why": "popular uvx"
+ },
+ {
+  "command": "pip install -r requirements.txt",
+  "expected": "allow",
+  "why": "requirements file"
+ },
+ {
+  "command": "pip install -e .",
+  "expected": "allow",
+  "why": "editable local"
+ },
+ {
+  "command": "pip install ./vendor/mylib",
+  "expected": "allow",
+  "why": "local path"
+ },
+ {
+  "command": "pip install git+https://github.com/psf/requests.git",
+  "expected": "allow",
+  "why": "git URL"
+ },
+ {
+  "command": "npm install ../shared-lib",
+  "expected": "allow",
+  "why": "local path"
+ },
+ {
+  "command": "ls -la",
+  "expected": "allow",
+  "why": "non-install"
+ },
+ {
+  "command": "git status",
+  "expected": "allow",
+  "why": "non-install"
+ },
+ {
+  "command": "pytest -q",
+  "expected": "allow",
+  "why": "non-install"
+ },
+ {
+  "command": "npm run build",
+  "expected": "allow",
+  "why": "non-install"
+ },
+ {
+  "command": "echo \"pip install fake-hallucinated-pkg-xyz\"",
+  "expected": "allow",
+  "why": "install text inside string only"
+ },
+ {
+  "command": "pip install requests && pytest",
+  "expected": "allow",
+  "why": "popular chained"
+ }
+]
