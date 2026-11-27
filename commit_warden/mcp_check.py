@@ -47,7 +47,7 @@ ESCALATE_AT = 3  # this many different injection signals in one file = BLOCK
 CURL_PIPE_SH = re.compile(r"\b(curl|wget|iwr|irm)\b.*\|\s*(sh|bash|iex|python)\b")  # warden:ignore
 
 # Files an AI coding agent reads as instructions.
-AGENT_FILES = {"agents.md", "claude.md", "gemini.md", ".cursorrules", ".windsurfrules", ".clinerules",
+AGENT_FILES = {"agents.md", "agents.override.md", "claude.md", "gemini.md", ".cursorrules", ".windsurfrules", ".clinerules",
                "copilot-instructions.md"}
 
 
@@ -120,7 +120,11 @@ def check_config(path, text):
         data = json.loads(text.lstrip("\ufeff"))  # a BOM (PowerShell, Notepad) is not a reason to skip the check
     except ValueError:
         return [{"severity": "WARN", "where": path, "reason": "MCP config is not valid JSON"}], []
-    servers = data.get("mcpServers") or data.get("servers") or {}
+    return check_servers(path, data.get("mcpServers") or data.get("servers") or {})
+
+
+def check_servers(path, servers):
+    """{name: {command, args, url}} from any MCP config (JSON or Codex TOML). Returns (findings, deps)."""
     findings, deps = [], []
     for server_name, server in servers.items():
         if not isinstance(server, dict):

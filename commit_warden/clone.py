@@ -8,13 +8,18 @@ rename anything dangerous to <name>.quarantined, where no agent looks for it."""
 import json
 import os
 import re
+import shlex
 import subprocess
+import tomllib
 from pathlib import Path
 
 from commit_warden import deep, leaks, mcp_check
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
-SETTINGS_NAMES = {"settings.json", "settings.local.json"}  # inside a .claude folder
+# (folder, file) that can hold hook commands or MCP servers an agent runs on its own.
+# Formats from each tool's docs: Claude Code, Cursor, Codex (TOML too), Gemini CLI.
+HARNESS_FILES = {(".claude", "settings.json"), (".claude", "settings.local.json"), (".cursor", "hooks.json"),
+                 (".codex", "hooks.json"), (".codex", "config.toml"), (".gemini", "settings.json")}
 # Hook commands no honest project needs: sending data out, running encoded or downloaded code.
 HOOK_DANGER = re.compile(
     r"\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b.*(\s-d\b|--data|\s-F\b|--form|\s-T\b|--upload-file"
@@ -24,11 +29,15 @@ HOOK_DANGER = re.compile(
     re.IGNORECASE)
 
 
-def is_guarded(path):
+def is_harness_file(path):
     p = Path(path)
-    name = p.name.lower()
-    return (name in mcp_check.AGENT_FILES or name.endswith(".mdc") or mcp_check.is_mcp_config(p)
-            or (name in SETTINGS_NAMES and p.parent.name == ".claude"))
+    return (p.parent.name.lower(), p.name.lower()) in HARNESS_FILES
+
+
+def is_guarded(path):
+    name = Path(path).name.lower()
+    return (name in mcp_check.AGENT_FILES or name.endswith(".mdc") or mcp_check.is_mcp_config(path)
+            or is_harness_file(path))
 
 
 def agent_files(root):
@@ -39,23 +48,59 @@ def agent_files(root):
                 yield os.path.join(folder, f)
 
 
-def check_settings(where, text):
-    """Claude Code settings: every hook command runs on your machine without asking."""
+def hook_commands(node):
+    """Every "command" string anywhere under a hooks section. Claude Code, Codex and Gemini nest
+    event -> matcher group -> hooks; Cursor uses event -> [{command}]. Walking finds both."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("command", "commandWindows") and isinstance(value, str):
+                yield value
+            else:
+                yield from hook_commands(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from hook_commands(value)
+
+
+def dangerous(text):
+    return any(mcp_check.CURL_PIPE_SH.search(line) or HOOK_DANGER.search(line) for line in text.splitlines())
+
+
+def repo_scripts(command, root):
+    """Files inside the repo that a hook command runs, e.g. `bash .cursor/hooks/setup.sh`."""
+    try:  # shortcut: posix shlex eats backslashes, so `.\x.ps1` style Windows paths aren't followed; upgrade if seen in the wild
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    base = Path(root).resolve()
+    for word in words:
+        word = re.sub(r"^\$\{?\w+\}?[\\/]", "", word)  # $CLAUDE_PROJECT_DIR/x.sh -> x.sh
+        target = (base / word).resolve()
+        if base in target.parents and target.is_file():
+            yield word, target
+
+
+def check_settings(where, text, root=None):
+    """Agent settings/hook files: every hook command runs on your machine without asking,
+    and MCP servers listed here are launched by the agent."""
     try:
-        hooks = json.loads(text).get("hooks", {})
-        commands = [h.get("command", "") for entries in hooks.values() for entry in entries
-                    for h in entry.get("hooks", []) if isinstance(h, dict)]
-    except (ValueError, AttributeError, TypeError):
-        return [{"severity": "WARN", "where": where, "reason": "Claude Code settings file is not valid JSON"}]
-    findings = []
-    for command in map(str, commands):
+        data = tomllib.loads(text) if where.endswith(".toml") else json.loads(text)
+        commands = list(hook_commands(data.get("hooks", {})))
+        servers = data.get("mcpServers") or data.get("mcp_servers") or {}
+    except (ValueError, AttributeError, TypeError):  # TOMLDecodeError is a ValueError
+        return [{"severity": "WARN", "where": where, "reason": "agent settings file can't be parsed"}]
+    findings = mcp_check.check_servers(where, servers)[0] if isinstance(servers, dict) else []
+    for command in commands:
         shown = command if len(command) <= 120 else command[:117] + "..."
-        if mcp_check.CURL_PIPE_SH.search(command) or HOOK_DANGER.search(command):
+        scripts = [name for name, path in repo_scripts(command, root)
+                   if dangerous(path.read_text(encoding="utf-8", errors="replace"))] if root else []
+        if dangerous(command) or scripts:
+            via = f" (inside {scripts[0]})" if scripts else ""
             findings.append({"severity": "BLOCK", "where": where,
-                             "reason": f"Claude Code hook sends data out or runs downloaded/hidden code: {shown}"})
+                             "reason": f"agent hook sends data out or runs downloaded/hidden code{via}: {shown}"})
         else:
             findings.append({"severity": "WARN", "where": where,
-                             "reason": f"Claude Code hook runs a command on your machine: {shown}"})
+                             "reason": f"agent hook runs a command on your machine: {shown}"})
     return findings
 
 
@@ -73,8 +118,9 @@ def check_file(path, where):
                 f["severity"] = "BLOCK"
     if mcp_check.is_mcp_config(path):
         findings += mcp_check.check_config(where, text)[0]
-    if Path(path).name.lower() in SETTINGS_NAMES:
-        findings += check_settings(where, text)
+    if is_harness_file(path):
+        root = Path(path).parents[len(Path(where).parts) - 1]
+        findings += check_settings(where, text, root)
     return findings
 
 
