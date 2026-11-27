@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 
-from commit_warden import deep, gate, hook, leaks, mcp_check, packages
+from commit_warden import clone, deep, gate, hook, leaks, mcp_check, packages
 
 ENV_FILE = re.compile(r"^\.env(\.(?!example$|sample$|template$)[\w.-]+)?$")  # .env, .env.local; not .env.example
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", ".next"}
@@ -134,10 +134,20 @@ def main(argv=None):
                              help="also check Claude Code's package installs before they run")
     sub.add_parser("uninstall", help="remove the commit-warden hook")
     sub.add_parser("agent-hook", help="what Claude Code runs before each shell command")
+    clone_cmd = sub.add_parser("clone", help="git clone, then quarantine dangerous AI-agent files before you open it")
+    clone_cmd.add_argument("url")
+    clone_cmd.add_argument("folder", nargs="?")
+    guard_cmd = sub.add_parser("guard", help="check a folder's AI-agent files (CLAUDE.md, .cursorrules, hooks...)")
+    guard_cmd.add_argument("folder", nargs="?", default=".")
+    guard_cmd.add_argument("--no-quarantine", action="store_true", help="only report, don't rename files")
     args = parser.parse_args(argv)
 
     if args.command == "agent-hook":
         return gate.agent_hook()
+    if args.command == "clone":
+        return clone.clone(args.url, args.folder)
+    if args.command == "guard":
+        return 1 if clone.guard(args.folder, quarantine=not args.no_quarantine) else 0
     if args.command == "install":
         result = hook.install(args.force) or 0
         if args.agent:

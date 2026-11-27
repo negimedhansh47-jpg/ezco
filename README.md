@@ -27,9 +27,29 @@ If `warden` isn't found (or Windows blocks `warden.exe`), use `python -m commit_
 | `warden scan` | Scan the whole folder now (or `warden scan file.py folder/`) |
 | `warden scan --deep` | Same, plus the LLM review (needs `GROQ_API_KEY`) |
 | `warden install --agent` | Also stop Claude Code from **installing** a fake package (see below) |
+| `warden clone <url> [folder]` | Clone a repo and quarantine dangerous AI-agent files (see below) |
+| `warden guard [folder]` | Check a folder's AI-agent files before opening an agent there |
 | `warden uninstall` | Turn it off |
 
 **Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to this project's `.claude/settings.json`. Before Claude Code runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked; a fake or typo package cancels the command and the agent is told why, so it picks the real package instead.
+
+## Clone guard: protect yourself from repos you pull in
+
+```
+warden clone https://github.com/someone/repo
+```
+
+A repo you clone can attack **you**, not just your commits. Its `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, Cursor `.mdc` rules or `copilot-instructions.md` can hide instructions for your AI agent (invisible Unicode, "ignore previous instructions..."). Its `.mcp.json` can launch a server, and its `.claude/settings.json` can hold a hook that runs a command on your machine.
+
+`warden clone` runs `git clone`, then checks every one of those files. Any file with a BLOCK finding is renamed to `<name>.quarantined`, so no agent loads it. The report says what was found and how to rename it back. Hidden "tag" characters are decoded, so you see the smuggled message. In a cloned repo, `warden:ignore` marks and `.wardenignore` are **not** honoured, because the repo's author wrote them.
+
+- Already cloned? `warden guard path/to/repo` does the same check (`--no-quarantine` to only report).
+- `warden install` also adds a `post-merge` git hook that re-checks agent files after every `git pull` (warns only). `git pull --rebase` doesn't run post-merge hooks, so it's not covered there.
+- A hardcoded key in a cloned agent file is also a BLOCK, so that file gets quarantined too.
+
+**The honest catch:** Claude Code loads `CLAUDE.md` the moment it starts in a folder, and no Claude Code hook can stop that. So the protection only works if the check runs **before** you open an agent there: clone with `warden clone`, or run `warden guard` first. Opening a poisoned folder directly with an agent is not protected. (Claude Code does ask you to trust a new folder first; that is your last chance to run `warden guard`.)
+
+**Demo:** `python demo/make_trap_repo.py trap` builds a booby-trapped repo (hidden Unicode + an injection line in `CLAUDE.md`, and a `.claude/settings.json` hook that runs `curl ... | sh`). Then `warden clone trap victim`. The payload points at `example.invalid`, which can never resolve.
 
 **False alarm? Three ways out:**
 
@@ -62,7 +82,8 @@ python -m unittest discover -s tests
 - Secret detection uses patterns. Unusual secret formats are missed, and deep-mode redaction only hides what the patterns catch.
 - Injection phrases are English keyword rules; clever rewording gets past them (that's what `--deep` is for). A single phrase only blocks in agent files and MCP tool code; elsewhere (e.g. docs that quote an attack) it warns.
 - If PyPI/npm can't be reached, unknown packages get a WARN, not a BLOCK, so a network hiccup never stops your work.
-- Deep mode has only been tested offline (with a fake LLM). Its default model ID is unverified; override with `WARDEN_MODEL`.
+- Deep mode is tested offline with a fake LLM, and was run live once on Groq with `openai/gpt-oss-120b`. Override the model with `WARDEN_MODEL`.
+- The clone guard checks only the agent files listed above. It doesn't check `.claude/commands`, skills, `statusLine` commands, or a repo's normal code.
 
 ## Test results (Nov 27, 2026)
 

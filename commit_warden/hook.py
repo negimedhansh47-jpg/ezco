@@ -67,8 +67,8 @@ def is_ignored(path, patterns):
     return any(fnmatch.fnmatch(path, p) or path.startswith(p.rstrip("/") + "/") for p in patterns)
 
 
-def hook_path():
-    code, out = git("rev-parse", "--git-path", "hooks/pre-commit")
+def hook_path(name="pre-commit"):
+    code, out = git("rev-parse", "--git-path", f"hooks/{name}")
     if code != 0:
         sys.exit("commit-warden: not inside a git repository")
     return Path(out.strip())
@@ -114,9 +114,31 @@ def install(force=False):
         f.write(script)
     os.chmod(path, 0o755)
     print(f"commit-warden: {action}. Every `git commit` in this repo is now checked. ({path})")
+    install_post_merge()
+
+
+POST_MERGE_SCRIPT = """#!/bin/sh
+{mark}
+# after `git pull`: re-check AI-agent files the pull brought in. Warns only, never fails.
+"{python}" -m commit_warden guard --no-quarantine . || true
+"""
+
+
+def install_post_merge():
+    path = hook_path("post-merge")
+    if path.exists() and not is_ours(path):
+        print(f"commit-warden: {path} already exists and isn't ours, so agent files won't be re-checked after git pull")
+        return
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(POST_MERGE_SCRIPT.format(mark=HOOK_MARK, python=sys.executable.replace("\\", "/")))
+    os.chmod(path, 0o755)
+    print("commit-warden: agent files (CLAUDE.md, .cursorrules...) are re-checked after every git pull")
 
 
 def uninstall():
+    post_merge = hook_path("post-merge")
+    if is_ours(post_merge):
+        post_merge.unlink()
     path = hook_path()
     if not is_ours(path):
         print("commit-warden: no commit-warden hook found")

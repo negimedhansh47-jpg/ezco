@@ -76,8 +76,11 @@ def scan_lines(lines, filename, full_text=""):
             line = line.lstrip("\ufeff")  # a BOM at the very start of a file is normal (PowerShell writes one)
         hidden = BLOCK_CHARS.findall(line)
         if hidden:
-            findings.append({"severity": "BLOCK", "where": where,
-                             "reason": f"hidden Unicode control characters {codes(hidden)} - can hide text from reviewers"})
+            # tag characters (U+E0020-E007E) are invisible copies of ASCII: decode them so the human sees the message
+            smuggled = "".join(chr(ord(c) - 0xE0000) for c in hidden if 0xE0020 <= ord(c) <= 0xE007E)
+            shown = f'invisible "tag" characters that spell out: "{smuggled[:150]}"' if smuggled \
+                else f"hidden Unicode control characters {codes(hidden)}"
+            findings.append({"severity": "BLOCK", "where": where, "reason": f"{shown} - can hide text from reviewers"})
         zero_width = WARN_CHARS.findall(line)
         if zero_width:
             findings.append({"severity": "WARN", "where": where,
