@@ -10,4 +10,5 @@
 | pypistats.org API | Public API | Recent download counts for Python packages |
 | npm registry (`registry.npmjs.org`) | Public API | Checking whether an npm package exists and when it was created |
 | npm downloads API (`api.npmjs.org`) | Public API | Weekly download counts for npm packages |
-| top-pypi-packages (hugovk) | Public dataset | List of popular PyPI names for the lookalike-name check |
+| top-pypi-packages (hugovk) | Public dataset | Top 5,000 PyPI names: skip known-safe packages, spot typo names |
+| npm-high-impact (wooorm, v1.13.0, via jsDelivr) | Public dataset | Top 5,000 npm names by downloads: same use for npm |
