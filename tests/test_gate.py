@@ -59,7 +59,17 @@ class InstallAgent(unittest.TestCase):
             data = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(data["permissions"], {"allow": ["Read"]})
             self.assertEqual(len(data["hooks"]["PreToolUse"]), 1)
-            self.assertEqual(data["hooks"]["PreToolUse"][0]["matcher"], "Bash")
+            self.assertEqual(data["hooks"]["PreToolUse"][0]["matcher"], "Bash|PowerShell")
+            self.assertNotIn("\\", data["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
+
+    def test_old_bash_only_install_is_upgraded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            old = {"matcher": "Bash", "hooks": [{"type": "command", "command": "py -m commit_warden agent-hook"}]}
+            path.write_text(json.dumps({"hooks": {"PreToolUse": [old]}}), encoding="utf-8")
+            gate.install_agent(path)
+            pre = json.loads(path.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+            self.assertEqual([e["matcher"] for e in pre], ["Bash|PowerShell"])
 
 
 if __name__ == "__main__":

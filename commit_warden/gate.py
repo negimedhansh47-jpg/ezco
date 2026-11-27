@@ -89,18 +89,31 @@ def agent_hook(stdin=sys.stdin):
     return 2  # Claude Code: cancel the tool call and show stderr to the agent
 
 
+MATCHER = "Bash|PowerShell"  # Claude Code on Windows can run shell commands through its PowerShell tool
+
+
 def hook_command():
-    return f'"{sys.executable}" -m commit_warden agent-hook'
+    # Claude Code runs hooks in Git Bash, or PowerShell without it. Forward slashes work in both;
+    # quotes only when needed, because PowerShell can't run a quoted path without `&`.
+    # `exit $LASTEXITCODE`: PowerShell -Command turns exit 2 into 1, which Claude Code would NOT treat as a
+    # block. In bash the variable is empty, so plain `exit` keeps the hook's own exit code.
+    python = sys.executable.replace("\\", "/")
+    return f'{python if " " not in python else chr(34) + python + chr(34)} -m commit_warden agent-hook; exit $LASTEXITCODE'
 
 
 def install_agent(settings_path=Path(".claude") / "settings.json"):
     """Add the PreToolUse hook to this project's Claude Code settings, keeping what is there."""
     settings = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
     pre = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    if any("commit_warden agent-hook" in h.get("command", "") for entry in pre for h in entry.get("hooks", [])):
+    ours = [entry for entry in pre if any("commit_warden agent-hook" in h.get("command", "")
+                                          for h in entry.get("hooks", []))]
+    if ours and all(entry.get("matcher") == MATCHER for entry in ours):
         print(f"commit-warden: agent gate already in {settings_path}")
         return
-    pre.append({"matcher": "Bash", "hooks": [{"type": "command", "command": hook_command()}]})
+    for entry in ours:  # older installs matched only "Bash"
+        entry["matcher"] = MATCHER
+    if not ours:
+        pre.append({"matcher": MATCHER, "hooks": [{"type": "command", "command": hook_command()}]})
     settings_path.parent.mkdir(exist_ok=True)
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     print(f"commit-warden: agent gate on. Claude Code's package installs are now checked first ({settings_path})")

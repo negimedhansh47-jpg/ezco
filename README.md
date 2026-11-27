@@ -31,7 +31,7 @@ If `warden` isn't found (or Windows blocks `warden.exe`), use `python -m commit_
 | `warden guard [folder]` | Check a folder's AI-agent files before opening an agent there |
 | `warden uninstall` | Turn it off |
 
-**Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to this project's `.claude/settings.json`. Before Claude Code runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked; a fake or typo package cancels the command and the agent is told why, so it picks the real package instead.
+**Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to this project's `.claude/settings.json`. Before Claude Code runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked; a fake or typo package cancels the command and the agent is told why, so it picks the real package instead. It covers both Claude Code's Bash tool and its PowerShell tool (Windows). Checked against the Claude Code hooks docs (PreToolUse, exit code 2 = block, stderr goes to Claude) and tested by piping hook JSON through PowerShell and sh. commit-warden must be pip-installed, because the hook runs `python -m commit_warden`.
 
 ## Clone guard: protect yourself from repos you pull in
 
