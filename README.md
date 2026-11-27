@@ -40,7 +40,7 @@ If `warden` isn't found (or Windows blocks `warden.exe`), use `python -m commit_
 | Commit hook (git) | Yes | Yes | Yes | Yes | Yes, if it commits with git and doesn't use `--no-verify` |
 | Clone guard: instruction files | `CLAUDE.md` | `AGENTS.md`, `AGENTS.override.md` | `GEMINI.md` | `.cursor/rules/*.mdc`, `.cursorrules`, `AGENTS.md` | Windsurf, Cline, Copilot files |
 | Clone guard: hooks + MCP servers | `.claude/settings.json`, `.mcp.json` | `.codex/hooks.json`, `.codex/config.toml` | `.gemini/settings.json` | `.cursor/hooks.json`, `.cursor/mcp.json` | `.vscode/mcp.json` |
-| Install gate | Yes, **live-tested** (Windows) | Yes, format from Codex docs, **not live-tested** | Yes, format from Gemini docs, tested by piping its hook JSON through cmd, PowerShell and sh, **not live-tested in Gemini** | **No** (see below) | No |
+| Install gate | Yes, **live-tested** (Windows) | Yes, format from Codex docs, **not live-tested** | Yes, format from Gemini docs, tested by piping its hook JSON through cmd, PowerShell and sh. Gemini CLI 0.58 loads the hook ("These hooks will be executed"), but a full live run is **not done yet** | **No** (see below) | No |
 
 - **No Cursor install gate, on purpose.** Cursor's docs don't say whether a hook answering "allow" skips your normal approval prompt. If it does, a gate that allows clean commands would auto-run every command, and Cursor would get *less* safe. The clone guard still covers Cursor's files.
 - Formats and sources: [docs/research-harnesses.md](docs/research-harnesses.md). CI runs the tests on Linux, macOS and Windows, with Python 3.11 to 3.13.
