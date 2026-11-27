@@ -35,11 +35,22 @@ def post_json(url, payload, api_key):
         return json.load(response)
 
 
-def review(code_text, post=post_json):
+def key_from_env_file(path=".env"):
+    """GROQ_API_KEY from a .env file in the current folder, or None. Never printed."""
+    try:
+        for line in open(path, encoding="utf-8-sig"):
+            name, _, value = line.strip().removeprefix("export ").partition("=")
+            if name.strip() == "GROQ_API_KEY" and value.strip():
+                return value.strip().strip("\"'")
+    except OSError:
+        return None
+
+
+def review(code_text, post=post_json, env_file=".env"):
     """Return (findings, note). `post` can be swapped out in tests so no network is used."""
-    api_key = os.environ.get("GROQ_API_KEY")
+    api_key = os.environ.get("GROQ_API_KEY") or key_from_env_file(env_file)  # real env var wins
     if not api_key:
-        return [], "deep mode skipped: set the GROQ_API_KEY environment variable (free key at console.groq.com/keys)"
+        return [], "deep mode skipped: set GROQ_API_KEY as an environment variable or in a .env file here (free key at console.groq.com/keys)"
     safe_text = redact(code_text)[:MAX_CHARS]
     payload = {"model": os.environ.get("WARDEN_MODEL", DEFAULT_MODEL), "temperature": 0,
                "messages": [{"role": "system", "content": SYSTEM_PROMPT},

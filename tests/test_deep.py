@@ -2,6 +2,7 @@
 
 import json
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -44,8 +45,23 @@ class DeepTests(unittest.TestCase):
 
     @mock.patch.dict(os.environ, {}, clear=True)
     def test_no_key_means_skip_with_a_hint(self):
-        findings, note = deep.review(CODE, post=lambda *a: self.fail("must not call the network"))
+        findings, note = deep.review(CODE, post=lambda *a: self.fail("must not call the network"),
+                                     env_file="no-such-file.env")
         self.assertIn("GROQ_API_KEY", note)
+
+    def test_key_read_from_env_file_but_real_env_var_wins(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, ".env")
+            with open(path, "w") as f:
+                f.write("# comment\nOTHER=1\nGROQ_API_KEY=\"from-file\"\n")
+            seen = {}
+            post = lambda url, payload, key: seen.update(key=key) or {"choices": [{"message": {"content": "[]"}}]}
+            with mock.patch.dict(os.environ, {}, clear=True):
+                deep.review(CODE, post=post, env_file=path)
+            self.assertEqual(seen["key"], "from-file")
+            with mock.patch.dict(os.environ, {"GROQ_API_KEY": "from-env"}, clear=True):
+                deep.review(CODE, post=post, env_file=path)
+            self.assertEqual(seen["key"], "from-env")
 
     def test_redact_unquoted_env_values(self):
         self.assertNotIn("abc123secretvalue", leaks.redact("API_KEY=abc123secretvalue\n"))

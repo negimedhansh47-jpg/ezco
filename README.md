@@ -39,7 +39,7 @@ If `warden` isn't found (or Windows blocks `warden.exe`), use `python -m commit_
 | `.wardenignore` file in the repo root | any file, incl. JSON (no comments allowed there) | `demo/` or `*.min.js` |
 | skip once | the whole commit | `git commit --no-verify` |
 
-- **Deep mode on a commit:** set `WARDEN_DEEP=1` (PowerShell: `$env:WARDEN_DEEP=1`) before `git commit`. Get a free key at console.groq.com/keys and set `GROQ_API_KEY`.
+- **Deep mode on a commit:** set `WARDEN_DEEP=1` (PowerShell: `$env:WARDEN_DEEP=1`) before `git commit`. Get a free key at console.groq.com/keys and set `GROQ_API_KEY`, or put `GROQ_API_KEY=...` in a `.env` file in the repo folder (keep `.env` in `.gitignore`). A real environment variable wins over `.env`.
 
 `BLOCK` stops the commit. `WARN` is printed but lets it through.
 
