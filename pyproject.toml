@@ -2,7 +2,7 @@
 name = "commit-warden"
 version = "0.1.0"
 description = "Security guard for AI-written commits: fake packages, leaked secrets, poisoned MCP tools"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]

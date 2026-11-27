@@ -41,7 +41,8 @@ def added_lines():
     result, path, line_number = {}, None, 0
     for line in diff.splitlines():
         if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None  # "+++ /dev/null" = deleted
+            # git adds a trailing tab when the filename has a space; "+++ /dev/null" = deleted file
+            path = line[6:].rstrip("\t") if line.startswith("+++ b/") else None
         elif line.startswith("@@"):
             line_number = int(re.search(r"\+(\d+)", line).group(1))
         elif line.startswith("+") and path:
@@ -73,23 +74,57 @@ def hook_path():
     return Path(out.strip())
 
 
+HOOK_SCRIPT = """#!/bin/sh
+{mark}
+PY="{python}"
+OLD="{old}"
+# run the hook that was here before commit-warden (kept as pre-commit.old), if any
+if [ -f "$OLD" ]; then "$OLD" "$@" || exit $?; fi
+if [ ! -f "$PY" ]; then
+  echo "commit-warden: can't find Python at $PY (was it moved or deleted?)"
+  echo "Run 'warden install' again, or skip the check once with: git commit --no-verify"
+  exit 1
+fi
+exec "$PY" -m commit_warden hook
+"""
+
+
+def is_ours(path):
+    return path.exists() and HOOK_MARK in path.read_text(encoding="utf-8", errors="replace")
+
+
 def install(force=False):
     path = hook_path()
-    if path.exists() and HOOK_MARK not in path.read_text(encoding="utf-8", errors="replace") and not force:
-        sys.exit(f"commit-warden: {path} already exists and isn't ours. Re-run with --force to replace it.")
-    python = sys.executable.replace("\\", "/")  # forward slashes work in Git for Windows' sh too
+    old = path.with_name("pre-commit.old")
+    if path.exists() and not is_ours(path):
+        if not force:
+            sys.exit(f"commit-warden: {path} already exists and isn't ours.\n"
+                     "Re-run with --force: your hook will be kept as pre-commit.old and still run first.")
+        if old.exists():
+            sys.exit(f"commit-warden: {old} already exists too. Move one of them yourself first, so nothing is lost.")
+        path.rename(old)
+        print(f"commit-warden: your existing hook was saved as {old.name} and will still run first")
+    action = "updated" if is_ours(path) else "installed"
     path.parent.mkdir(parents=True, exist_ok=True)
+    # forward slashes work in Git for Windows' sh too
+    script = HOOK_SCRIPT.format(mark=HOOK_MARK, python=sys.executable.replace("\\", "/"),
+                                old=str(old.resolve()).replace("\\", "/"))
     # newline="\n": a Windows CRLF line ending would break the #!/bin/sh line
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(f'#!/bin/sh\n{HOOK_MARK}\nexec "{python}" -m commit_warden hook\n')
+        f.write(script)
     os.chmod(path, 0o755)
-    print(f"commit-warden: installed. Every `git commit` in this repo is now checked. ({path})")
+    print(f"commit-warden: {action}. Every `git commit` in this repo is now checked. ({path})")
 
 
 def uninstall():
     path = hook_path()
-    if path.exists() and HOOK_MARK in path.read_text(encoding="utf-8", errors="replace"):
-        path.unlink()
-        print("commit-warden: hook removed")
-    else:
+    if not is_ours(path):
         print("commit-warden: no commit-warden hook found")
+        return
+    path.unlink()
+    old = path.with_name("pre-commit.old")
+    if old.exists():
+        old.rename(path)
+        print("commit-warden: hook removed, your previous hook is back in place")
+    else:
+        print("commit-warden: hook removed")

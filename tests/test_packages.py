@@ -16,6 +16,19 @@ class ParseTests(unittest.TestCase):
         text = '{"dependencies": {"express": "^4"}, "devDependencies": {"@types/node": "^20"}}'
         self.assertEqual(packages.parse_package_json(text), ["express", "@types/node"])
 
+    def test_non_registry_versions_are_skipped(self):
+        text = ('{"dependencies": {"a": "file:../a", "b": "workspace:*", "c": "github:u/c", '
+                '"d": "npm:real@1", "e": "user/repo", "ok": "1.2.3"}}')
+        self.assertEqual(packages.parse_package_json(text), ["ok"])
+
+    def test_requirements_urls_paths_and_ignore_mark(self):
+        text = "git+https://github.com/u/p.git\n./local_pkg\nname @ https://x/y.whl\nfoo  # warden:ignore\nflask\n"
+        self.assertEqual(packages.parse_requirements(text), ["flask"])
+
+    def test_pyproject(self):
+        text = '[project]\ndependencies = ["httpx>=0.27", "rich"]\n[project.optional-dependencies]\ndev = ["pytest"]\n'
+        self.assertEqual(packages.parse_pyproject(text), ["httpx", "rich", "pytest"])
+
 
 class AssessTests(unittest.TestCase):
     def test_missing_package_blocks(self):
@@ -40,6 +53,22 @@ class AssessTests(unittest.TestCase):
     def test_lookalike_warns(self):
         result = packages.assess("requets", "pypi", OLD_AND_POPULAR, NOW)
         self.assertIn("'requests'", result[0][1])
+
+    def test_sibling_package_is_not_a_typo(self):
+        # regression: mcp-server-git was flagged as a typo of mcp-server-fetch
+        self.assertEqual(packages.assess("mcp-server-git", "pypi", OLD_AND_POPULAR, NOW), [])
+
+    def test_edit_distance(self):
+        self.assertEqual(packages.edit_distance("lodahs", "lodash"), 1)  # swapped letters = 1 typo
+        self.assertEqual(packages.edit_distance("expresss", "express"), 1)
+
+    def test_npm_typosquat_blocks(self):
+        barely_used = {"created": NOW - timedelta(days=900), "weekly_downloads": 40}
+        result = packages.assess("lodahs", "npm", barely_used, NOW)
+        self.assertIn(("BLOCK", "looks like a typo of popular package 'lodash' and is barely used - likely typosquat"), result)
+
+    def test_npm_typo_that_does_not_exist_suggests_name(self):
+        self.assertIn("did you mean 'express'", packages.assess("expresss", "npm", None, NOW)[0][1])
 
     def test_bad_name_never_reaches_network(self):
         findings = packages.check_packages([("../../evil?x=1", "pypi")])

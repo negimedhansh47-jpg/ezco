@@ -1,7 +1,9 @@
 """Secrets check: finds API keys, tokens and private keys in text, and says how to revoke each one."""
 
 import json
+import math
 import re
+from collections import Counter
 from pathlib import Path
 
 # Key type -> regex. Provider-specific patterns are reliable, so they BLOCK.
@@ -18,15 +20,23 @@ PATTERNS = {
 }
 COMPILED = {kind: re.compile(rx) for kind, rx in PATTERNS.items()}
 
-# Names that usually hold a secret. The name must END with the keyword,
-# so `db_password` matches but `tokenizer` and `author` don't.
-SECRET_NAME = r"\b[\w-]*?(password|passwd|pwd|secret|secret[_-]?key|api[_-]?key|access[_-]?key|private[_-]?key|token)s?\b"
-# `password = "..."` in any file. Less certain than a provider key, so only a WARN.
-GENERIC = re.compile(SECRET_NAME + r"""["']?\s*[:=]\s*["']([^"'\s]{8,})["']""", re.IGNORECASE)
+# A name that usually holds a secret. It must END with the keyword, so `db_password`
+# matches but `tokenizer` and `author` don't. Written without a leading `[\w-]*?` on purpose:
+# that version took 29s on one 20,000-character line (it re-scanned the line from every word).
+KEYWORD = r"(password|passwd|pwd|secret|secret[_-]?key|api[_-]?key|access[_-]?key|private[_-]?key|token)s?\b"
+# `password = "..."` in any file.
+GENERIC = re.compile(r"(?:(?<=[_-])|\b)" + KEYWORD + r"""["']?\s*[:=]\s*["']([^"'\s]{8,})["']""", re.IGNORECASE)
 # `API_KEY=abc123` without quotes: only in config files, where code like `token = get()` can't appear.
-UNQUOTED = re.compile(r"^\s*(?:export\s+)?" + SECRET_NAME + r"\s*[:=]\s*([^\s\"'#]{8,})\s*$", re.IGNORECASE)
+UNQUOTED = re.compile(r"^\s*(?:export\s+)?[\w-]*?" + KEYWORD + r"\s*[:=]\s*([^\s\"'#]{8,})\s*$", re.IGNORECASE)
 CONFIG_FILE = re.compile(r"(^|[\\/])\.env[^\\/]*$|\.(ya?ml|ini|cfg|conf|properties)$", re.IGNORECASE)
 PLACEHOLDER = re.compile(r"(?i)your|example|xxxx|changeme|dummy|placeholder|redacted|fake|test|sample|\*\*\*|^\$|^<|^\{")
+
+# postgres://user:PASSWORD@host - the most common real leak. Local dev databases are skipped.
+# Every part has a length cap: an open-ended `*` here re-scanned whole lines and froze on minified files.
+URL_CREDS = re.compile(r"\b[a-z][a-z0-9+.-]{0,20}://[^\s:/@'\"]{1,100}:([^\s/@'\"]{6,200})@([^\s/:'\"?]{1,200})",
+                       re.IGNORECASE)
+LOCAL_HOST = re.compile(r"^(localhost|127\.|0\.0\.0\.0|host\.docker\.internal|[^.]+$)")  # no dot = docker service name
+JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
 
 IGNORE_MARK = "warden:ignore"  # put this in a comment to silence a line on purpose
 
@@ -36,6 +46,20 @@ REVOKE_GUIDE = json.loads((Path(__file__).parent / "data" / "revoke_guide.json")
 def mask(secret):
     """Never print a whole secret: reports end up in terminals, logs and screenshots."""
     return secret[:4] + "*" * 8
+
+
+def looks_random(value):
+    """Real keys are long and random; human placeholders and words are not.
+    Shannon entropy: 'aaaaaaaa' = 0, a random 20-char key is ~4."""
+    if len(value) < 16 or not re.search(r"[A-Za-z]", value) or not re.search(r"\d", value):
+        return False
+    counts = Counter(value)
+    entropy = -sum(n / len(value) * math.log2(n / len(value)) for n in counts.values())
+    return entropy >= 3.5
+
+
+def finding(severity, where, kind, reason):
+    return {"severity": severity, "where": where, "reason": reason, "fix": REVOKE_GUIDE[kind]}
 
 
 def scan_lines(lines, filename):
@@ -48,18 +72,22 @@ def scan_lines(lines, filename):
         where = f"{filename}:{line_number}"
         for kind, regex in COMPILED.items():
             for match in regex.finditer(line):
-                guide = REVOKE_GUIDE[kind]
-                findings.append({"severity": "BLOCK", "where": where,
-                                 "reason": f"{guide['name']} found ({mask(match.group())})",
-                                 "fix": guide})
+                findings.append(finding("BLOCK", where, kind, f"{REVOKE_GUIDE[kind]['name']} found ({mask(match.group())})"))
+        for match in URL_CREDS.finditer(line):
+            password, host = match.group(1), match.group(2)
+            if not PLACEHOLDER.search(password) and not LOCAL_HOST.match(host):
+                findings.append(finding("BLOCK", where, "url_credentials", f"password inside a connection URL ({mask(password)})"))
+        for match in JWT.finditer(line):
+            findings.append(finding("WARN", where, "jwt", f"JSON Web Token found ({mask(match.group())})"))
         for rule in generic_rules:
             for match in rule.finditer(line):
                 value = match.group(2)
                 already_found = any(regex.search(value) for regex in COMPILED.values())
                 if not already_found and not PLACEHOLDER.search(value):
-                    findings.append({"severity": "WARN", "where": where,
-                                     "reason": f"possible hard-coded {match.group(1).lower()} ({mask(value)})",
-                                     "fix": REVOKE_GUIDE["generic"]})
+                    # long random-looking values are almost certainly real keys: block those
+                    severity = "BLOCK" if looks_random(value) else "WARN"
+                    findings.append(finding(severity, where, "generic",
+                                            f"possible hard-coded {match.group(1).lower()} ({mask(value)})"))
     return findings
 
 
@@ -72,6 +100,8 @@ def redact(text):
     shortcut: only hides what the regexes catch; unusual secret formats would still be sent."""
     for kind, regex in COMPILED.items():
         text = regex.sub(f"[REDACTED:{kind}]", text)
+    text = JWT.sub("[REDACTED:jwt]", text)
+    text = URL_CREDS.sub(lambda m: m.group(0).replace(m.group(1), "[REDACTED]", 1), text)
     for rule in (GENERIC, re.compile(UNQUOTED.pattern, re.IGNORECASE | re.MULTILINE)):
         text = rule.sub(lambda m: m.group(0).replace(m.group(2), "[REDACTED]"), text)
     return text

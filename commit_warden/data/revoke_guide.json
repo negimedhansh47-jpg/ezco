@@ -44,6 +44,16 @@
     "url": "https://github.com/settings/keys",
     "steps": "Treat the key pair as stolen. Generate a new pair and remove the old public key from every server and service (GitHub, cloud VMs, deploy keys)."
   },
+  "url_credentials": {
+    "name": "Password in a connection URL",
+    "url": "",
+    "steps": "Change this database/service password now. Put the full URL in an environment variable (e.g. DATABASE_URL in a gitignored .env) instead of the code."
+  },
+  "jwt": {
+    "name": "JSON Web Token",
+    "url": "",
+    "steps": "If this is a real login or API token, revoke it (log the session out or rotate the signing key). If it is a test token, add '# warden:ignore' to the line."
+  },
   "generic": {
     "name": "Hard-coded secret",
     "url": "",

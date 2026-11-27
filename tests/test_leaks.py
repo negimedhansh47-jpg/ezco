@@ -50,6 +50,37 @@ class LeakTests(unittest.TestCase):
     def test_clean_code_is_clean(self):
         self.assertEqual(self.kinds("print('hello world')\nx = os.environ['API_KEY']"), [])
 
+    def test_lookalike_names_are_clean(self):
+        self.assertEqual(self.kinds('tokenizer = "bert-base-uncased"\nauthor = "Jane Smith"'), [])
+
+    def severity(self, text, name="app.py"):
+        return [f["severity"] for f in leaks.scan_text(text, name)]
+
+    def test_password_in_remote_url_blocks(self):
+        self.assertEqual(self.severity('DB = "postgres://admin:Xk9pQ2mZ7r@db.prod.example.com/app"'), ["BLOCK"])
+
+    def test_local_dev_database_url_is_fine(self):
+        self.assertEqual(self.severity('DB = "postgres://postgres:postgres@localhost:5432/app"'), [])
+        self.assertEqual(self.severity("DATABASE_URL=postgres://app:Kq8sLm2Pz9@db:5432/app", ".env"), [])
+
+    def test_random_looking_generic_secret_blocks_but_word_only_warns(self):
+        self.assertEqual(self.severity('SECRET_KEY = "9f8e7d6c5b4a3f2e1d0c9b8a"'), ["BLOCK"])
+        self.assertEqual(self.severity('db_password = "hunter2hunter2"'), ["WARN"])
+
+    def test_unquoted_env_value(self):
+        self.assertEqual(self.severity("API_KEY=a1B2c3D4e5F6g7H8i9J0", ".env"), ["BLOCK"])
+
+    def test_jwt_warns(self):
+        jwt = "eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + ".abcdefghijklmnop"
+        self.assertEqual(self.severity(f'auth = "Bearer {jwt}"'), ["WARN"])
+
+    def test_huge_line_is_fast(self):
+        # regression: one 20,000-char line used to take 29 seconds
+        import time
+        start = time.perf_counter()
+        leaks.scan_text("a-" * 200_000, "big.min.js")
+        self.assertLess(time.perf_counter() - start, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

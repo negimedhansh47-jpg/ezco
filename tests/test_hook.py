@@ -89,6 +89,25 @@ class HookTests(unittest.TestCase):
             hook.install()
         self.assertIn("echo mine", hook_file.read_text())
 
+    def test_force_keeps_old_hook_and_uninstall_restores_it(self):
+        hooks = Path(self.repo, ".git", "hooks")
+        hooks.joinpath("pre-commit").write_text("#!/bin/sh\necho mine\n")
+        hook.install(force=True)
+        self.assertIn("echo mine", hooks.joinpath("pre-commit.old").read_text())
+        self.assertIn("pre-commit.old", hooks.joinpath("pre-commit").read_text())  # old hook still runs
+        hook.uninstall()
+        self.assertIn("echo mine", hooks.joinpath("pre-commit").read_text())
+
+    def test_filename_with_space(self):
+        self.write("my file.py", f"KEY = '{AWS}'\n")
+        self.assertEqual(cli.staged()[0][0]["where"], "my file.py:1")
+
+    def test_committed_env_file_warns_but_example_does_not(self):
+        self.write(".env", "DEBUG=1\n")
+        self.write(".env.example", "DEBUG=1\n")
+        wheres = [f["where"] for f in cli.staged()[0]]
+        self.assertEqual(wheres, [".env"])
+
 
 if __name__ == "__main__":
     unittest.main()

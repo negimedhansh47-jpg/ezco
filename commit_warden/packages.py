@@ -4,6 +4,7 @@ or have a name very close to a popular package (typosquatting / AI hallucination
 import difflib
 import json
 import re
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -13,7 +14,7 @@ from pathlib import Path
 
 NEW_DAYS = 30          # younger than this = suspicious
 LOW_DOWNLOADS = 500    # fewer weekly downloads than this = suspicious
-LOOKALIKE_CUTOFF = 0.85
+LOOKALIKE_CUTOFF = 0.75  # loose first filter; edit_distance() makes the real decision
 
 # Names are checked before they go into a URL, so a crafted file can't change the request.
 VALID_NAME = {
@@ -22,14 +23,19 @@ VALID_NAME = {
 }
 
 
-def normalize(name):
-    """PyPI treats '-', '_' and '.' as the same, and ignores case."""
-    return re.sub(r"[-_.]+", "-", name).lower()
+def normalize(name, ecosystem="pypi"):
+    """PyPI treats '-', '_' and '.' as the same and ignores case. npm names are already lowercase."""
+    return re.sub(r"[-_.]+", "-", name).lower() if ecosystem == "pypi" else name.lower()
 
 
-POPULAR_PYPI = [normalize(n) for n in json.loads(
-    (Path(__file__).parent / "data" / "popular_pypi.json").read_text())]
-POPULAR_PYPI_SET = set(POPULAR_PYPI)  # fast "is it popular?" lookups
+def load_popular(ecosystem):
+    names = json.loads((Path(__file__).parent / "data" / f"popular_{ecosystem}.json").read_text())
+    return [normalize(n, ecosystem) for n in names]
+
+
+# Top 5,000 packages per registry (by downloads). Used to skip slow lookups and to spot typos.
+POPULAR = {"pypi": load_popular("pypi"), "npm": load_popular("npm")}
+POPULAR_SET = {eco: set(names) for eco, names in POPULAR.items()}  # fast "is it popular?" lookups
 
 
 # ---------- reading dependency files ----------
@@ -37,6 +43,8 @@ POPULAR_PYPI_SET = set(POPULAR_PYPI)  # fast "is it popular?" lookups
 def parse_requirements(text):
     names = []
     for line in text.splitlines():
+        if "warden:ignore" in line:
+            continue
         line = line.split("#")[0].strip()
         if not line or line.startswith("-"):  # skips -r, -e, --index-url lines
             continue
@@ -47,6 +55,15 @@ def parse_requirements(text):
         if name:
             names.append(name)
     return names
+
+
+def parse_pyproject(text):
+    """Dependencies from pyproject.toml (the modern uv/pip way), including optional groups."""
+    project = tomllib.loads(text).get("project", {})
+    specs = list(project.get("dependencies", []))
+    for group in project.get("optional-dependencies", {}).values():
+        specs += group
+    return parse_requirements("\n".join(specs))  # same "name>=1.0" format as requirements.txt
 
 
 def parse_package_json(text):
@@ -107,26 +124,49 @@ def npm_info(name):
 
 # ---------- deciding what is suspicious ----------
 
+def edit_distance(a, b):
+    """How many single-letter changes turn a into b (a swap of two neighbours counts as 1)."""
+    prev2, prev = None, list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                cur[j] = min(cur[j], prev2[j - 2] + 1)
+        prev2, prev = prev, cur
+    return prev[-1]
+
+
+def lookalike(name, ecosystem):
+    """The popular package this name is suspiciously close to, or None.
+    Typos are 1-2 letter mistakes; bigger differences are usually a real sibling
+    package (mcp-server-git vs mcp-server-fetch), so they don't count."""
+    name = normalize(name, ecosystem)
+    if name in POPULAR_SET[ecosystem]:
+        return None
+    candidates = difflib.get_close_matches(name, POPULAR[ecosystem], n=3, cutoff=LOOKALIKE_CUTOFF)
+    return next((c for c in candidates if edit_distance(name, c) <= 2), None)
+
+
 def assess(name, ecosystem, info, now=None):
     """Return a list of (severity, reason). Pure logic, no network, so it is easy to test."""
+    near = lookalike(name, ecosystem)
     if info is None:
         reason = f"does not exist on {ecosystem} - possibly invented by an AI"
-        if ecosystem == "pypi":
-            match = difflib.get_close_matches(normalize(name), POPULAR_PYPI, n=1, cutoff=LOOKALIKE_CUTOFF)
-            if match:
-                reason += f" (did you mean '{match[0]}'?)"
-        return [("BLOCK", reason)]
+        return [("BLOCK", reason + (f" (did you mean '{near}'?)" if near else ""))]
     now = now or datetime.now(timezone.utc)
     problems = []
-    if info["created"] and (now - info["created"]).days < NEW_DAYS:
+    new = info["created"] and (now - info["created"]).days < NEW_DAYS
+    unused = info["weekly_downloads"] is not None and info["weekly_downloads"] < LOW_DOWNLOADS
+    if new:
         problems.append(("WARN", f"first published only {(now - info['created']).days} days ago"))
-    if info["weekly_downloads"] is not None and info["weekly_downloads"] < LOW_DOWNLOADS:
+    if unused:
         problems.append(("WARN", f"only {info['weekly_downloads']} downloads last week"))
-    # shortcut: lookalike check is PyPI-only (no free npm top-list bundled yet); add npm list if time allows
-    if ecosystem == "pypi" and normalize(name) not in POPULAR_PYPI_SET:
-        match = difflib.get_close_matches(normalize(name), POPULAR_PYPI, n=1, cutoff=LOOKALIKE_CUTOFF)
-        if match:
-            problems.append(("WARN", f"name is very close to popular package '{match[0]}' - typo?"))
+    if near and (new or unused):
+        # a typo of a famous name that almost nobody uses is how typosquatting attacks look
+        problems.append(("BLOCK", f"looks like a typo of popular package '{near}' and is barely used - likely typosquat"))
+    elif near:
+        problems.append(("WARN", f"name is very close to popular package '{near}' - typo?"))
     return problems
 
 
@@ -139,7 +179,7 @@ def check_one(name, ecosystem):
     """Look up one package and return its findings as dicts."""
     if not VALID_NAME[ecosystem].match(name):
         problems = [("WARN", "not a valid package name")]
-    elif ecosystem == "pypi" and normalize(name) in POPULAR_PYPI_SET:
+    elif normalize(name, ecosystem) in POPULAR_SET[ecosystem]:
         problems = []  # top-5000 package: known to exist and not new, so skip the slow lookup
     else:
         try:

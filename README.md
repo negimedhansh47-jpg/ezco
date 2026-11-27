@@ -2,9 +2,9 @@
 
 A security guard for commits written by AI coding agents. It runs before every `git commit` and **blocks the commit** if it finds:
 
-- **Fake or suspicious packages.** AI tools invent package names that don't exist (about 1 in 5 in one study of 576,000 code samples). Attackers register those names ("slopsquatting"). Checks `requirements.txt`, `package.json` and packages launched by MCP configs.
-- **Leaked secrets.** API keys (AWS, GitHub, OpenAI, Anthropic, Google, Stripe, Slack, Groq), private keys and hard-coded passwords, with the exact link and steps to revoke each one. Secrets are masked in the report.
-- **Poisoned MCP tools and agent files.** Hidden Unicode characters, prompt-injection phrases in tool descriptions / `AGENTS.md` / `.cursorrules`, and risky MCP server configs (unpinned packages, `curl | sh`, plain-http servers). It scans files in your repo; it does not connect to live MCP servers.
+- **Fake or suspicious packages.** AI tools invent package names that don't exist (about 1 in 5 in one study of 576,000 code samples). Attackers register those names ("slopsquatting"). Blocks packages that don't exist and typos of popular packages that almost nobody uses. Checks `requirements.txt`, `pyproject.toml`, `package.json` and packages launched by MCP configs.
+- **Leaked secrets.** API keys (AWS, GitHub, OpenAI, Anthropic, Google, Stripe, Slack, Groq), private keys, passwords inside database URLs, and random-looking hard-coded secrets, with the exact link and steps to revoke each one. Secrets are masked in the report. Also warns when a `.env` file is committed.
+- **Poisoned MCP tools and agent files.** Hidden Unicode characters, prompt-injection phrases in MCP tool code, `AGENTS.md`, `CLAUDE.md`, `.cursorrules` and Cursor `.mdc` rules, and risky MCP server configs (unpinned packages, `curl | sh`, plain-http servers). It scans files in your repo; it does not connect to live MCP servers.
 - **`--deep` mode (optional).** An LLM (Groq) second pass for attacks the rules can't see. Secrets are redacted before anything is sent, and the LLM can only add warnings, never cancel a rule.
 
 ## Install
@@ -15,7 +15,9 @@ cd your-project
 warden install
 ```
 
-That's it. Every `git commit` in that repo is now checked. Only the lines and packages the commit **adds** are checked, so it stays fast.
+That's it. Every `git commit` in that repo is now checked. Only the lines and packages the commit **adds** are checked, so it stays fast. Needs Python 3.11+.
+
+If `warden` isn't found (or Windows blocks `warden.exe`), use `python -m commit_warden` instead: `python -m commit_warden install`. If you already have a pre-commit hook, `warden install --force` keeps it as `pre-commit.old` and runs it first.
 
 ## Use
 
@@ -26,9 +28,14 @@ That's it. Every `git commit` in that repo is now checked. Only the lines and pa
 | `warden scan --deep` | Same, plus the LLM review (needs `GROQ_API_KEY`) |
 | `warden uninstall` | Turn it off |
 
-- **False alarm on one line?** Add `# warden:ignore` to that line.
-- **False alarm on a whole folder?** Add it to a `.wardenignore` file (one path or glob per line).
-- **Need to commit anyway, once?** `git commit --no-verify`
+**False alarm? Three ways out:**
+
+| Way | Works in | Example |
+|---|---|---|
+| `warden:ignore` anywhere on the line | any file with comments (`.py`, `.js`, `.env`, `.yaml`, `requirements.txt`, Markdown via `<!-- warden:ignore -->`) | `KEY = load()  # warden:ignore` |
+| `.wardenignore` file in the repo root | any file, incl. JSON (no comments allowed there) | `demo/` or `*.min.js` |
+| skip once | the whole commit | `git commit --no-verify` |
+
 - **Deep mode on a commit:** set `WARDEN_DEEP=1` (PowerShell: `$env:WARDEN_DEEP=1`) before `git commit`. Get a free key at console.groq.com/keys and set `GROQ_API_KEY`.
 
 `BLOCK` stops the commit. `WARN` is printed but lets it through.
@@ -50,8 +57,13 @@ python -m unittest discover -s tests
 ## Limits (honest list)
 
 - Secret detection uses patterns. Unusual secret formats are missed, and deep-mode redaction only hides what the patterns catch.
-- Injection phrases are English keyword rules; clever rewording gets past them (that's what `--deep` is for).
-- The typo-name check is PyPI-only for now.
+- Injection phrases are English keyword rules; clever rewording gets past them (that's what `--deep` is for). A single phrase only blocks in agent files and MCP tool code; elsewhere (e.g. docs that quote an attack) it warns.
+- If PyPI/npm can't be reached, unknown packages get a WARN, not a BLOCK, so a network hiccup never stops your work.
 - Deep mode has only been tested offline (with a fake LLM). Its default model ID is unverified; override with `WARDEN_MODEL`.
+
+## Test results (Nov 27, 2026)
+
+- **Accuracy:** 99 of 107 hand-labelled cases correct, written by a separate AI agent that hadn't seen the code. **0 false alarms** on 30 normal files (lookalikes like `tokenizer=`, UUIDs, lockfile hashes, emoji, Hindi/Arabic text, placeholder keys).
+- **Speed:** a normal commit takes under 1 second. The first commit of a 40-package npm app is instant (popular packages are known-safe). A full scan of 2,000 files takes about 12 seconds. A 1 MB single-line file takes under 1 second.
 
 See `AI_USAGE.md` for every tool, API and dataset used.

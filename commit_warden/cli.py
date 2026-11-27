@@ -3,33 +3,38 @@
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
 from commit_warden import deep, hook, leaks, mcp_check, packages
 
+ENV_FILE = re.compile(r"^\.env(\.(?!example$|sample$|template$)[\w.-]+)?$")  # .env, .env.local; not .env.example
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", ".next"}
 
 
 def is_dependency_file(path):
     name = Path(path).name
-    return name == "package.json" or (name.startswith("requirements") and name.endswith(".txt"))
+    return name in ("package.json", "pyproject.toml") or (name.startswith("requirements") and name.endswith(".txt"))
 
 
 def dependencies_in(path, text):
     """Return (name, ecosystem) pairs from a dependency file, or [] for other files."""
+    name = Path(path).name
     if not is_dependency_file(path):
         return []
-    if Path(path).name.endswith(".txt"):
+    if name.endswith(".txt"):
         return [(n, "pypi") for n in packages.parse_requirements(text)]
     try:
+        if name == "pyproject.toml":
+            return [(n, "pypi") for n in packages.parse_pyproject(text)]
         return [(n, "npm") for n in packages.parse_package_json(text)]
     except (ValueError, AttributeError):
-        return []  # empty or broken JSON: npm itself will complain about that
+        return []  # empty or broken file: pip/npm itself will complain about that
 
 
-def text_checks(lines, path):
-    return leaks.scan_lines(lines, path) + mcp_check.scan_lines(lines, path)
+def text_checks(lines, path, full_text):
+    return leaks.scan_lines(lines, path) + mcp_check.scan_lines(lines, path, full_text)
 
 
 def walk(paths, ignore):
@@ -56,7 +61,7 @@ def scan(paths):
             text = Path(path).read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue  # binary or unreadable file
-        findings += text_checks(list(enumerate(text.splitlines(), start=1)), path)  # list: both checks read it
+        findings += text_checks(list(enumerate(text.splitlines(), start=1)), path, text)  # list: both checks read it
         deps += dependencies_in(path, text)
         if mcp_check.is_mcp_config(path):
             config_findings, config_deps = mcp_check.check_config(path, text)
@@ -73,11 +78,15 @@ def staged():
     for path, lines in hook.added_lines().items():
         if hook.is_ignored(path, ignore):
             continue
-        findings += text_checks(lines, path)
+        findings += text_checks(lines, path, hook.staged_text(path))
         review.append(f"### {path}\n" + "\n".join(f"{n}: {t}" for n, t in lines))
     for path in hook.staged_files():
         if hook.is_ignored(path, ignore):
             continue
+        if ENV_FILE.match(Path(path).name):
+            findings.append({"severity": "WARN", "where": path,
+                             "reason": ".env files hold secrets and shouldn't be committed. Add .env to "
+                                       f".gitignore and run: git rm --cached \"{path}\""})
         if is_dependency_file(path):  # only packages this commit ADDS, so old ones aren't re-checked
             old = set(dependencies_in(path, hook.head_text(path)))
             deps += [d for d in dependencies_in(path, hook.staged_text(path)) if d not in old]
@@ -100,8 +109,10 @@ def print_report(findings, notes, in_hook):
     for note in notes:
         print(f"note: {note}")
     blocks = sum(f["severity"] == "BLOCK" for f in findings)
-    if findings:
+    if blocks:
         print(f"\n{len(findings)} problem(s), {blocks} blocking")
+    elif findings:
+        print(f"\n{len(findings)} warning(s), nothing blocking" + (" - commit allowed" if in_hook else ""))
     if blocks and in_hook:
         print("Commit blocked. Fix the BLOCK items above, or if one is a false alarm:\n"
               "  - add '# warden:ignore' to that line, or add the path to .wardenignore\n"
