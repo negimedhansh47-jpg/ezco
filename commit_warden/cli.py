@@ -23,6 +23,7 @@ def dependencies_in(path, text):
     name = Path(path).name
     if not is_dependency_file(path):
         return []
+    text = text.lstrip("﻿")  # PowerShell 5.1 and Notepad add a BOM; it broke the first name and all of JSON
     if name.endswith(".txt"):
         return [(n, "pypi") for n in packages.parse_requirements(text)]
     try:
@@ -122,35 +123,39 @@ def print_report(findings, notes, in_hook):
 def main(argv=None):
     sys.stdout.reconfigure(errors="backslashreplace")  # odd filenames must never crash the report
     parser = argparse.ArgumentParser(prog="warden", description="Security guard for AI-written commits")
-    sub = parser.add_subparsers(dest="command", required=True)
+    # metavar + no help= on `hook`/`agent-hook`: git and Claude Code run those, people don't, so --help hides them
+    sub = parser.add_subparsers(dest="command", required=True, metavar="{scan,install,uninstall,clone,guard}")
     scan_cmd = sub.add_parser("scan", help="scan files or folders now")
     scan_cmd.add_argument("paths", nargs="*", default=["."])
     scan_cmd.add_argument("--deep", action="store_true", help="also ask an LLM (needs GROQ_API_KEY)")
-    hook_cmd = sub.add_parser("hook", help="what git runs before each commit")
+    hook_cmd = sub.add_parser("hook")  # what git runs before each commit
     hook_cmd.add_argument("--deep", action="store_true")
     install_cmd = sub.add_parser("install", help="turn on the check for every commit in this repo")
     install_cmd.add_argument("--force", action="store_true", help="replace an existing pre-commit hook")
     install_cmd.add_argument("--agent", action="store_true",
                              help="also check Claude Code's package installs before they run")
     sub.add_parser("uninstall", help="remove the commit-warden hook")
-    sub.add_parser("agent-hook", help="what Claude Code runs before each shell command")
+    sub.add_parser("agent-hook")  # what Claude Code runs before each shell command
+    deep_help = "also ask an LLM; its hits quarantine too (needs GROQ_API_KEY)"
     clone_cmd = sub.add_parser("clone", help="git clone, then quarantine dangerous AI-agent files before you open it")
     clone_cmd.add_argument("url")
     clone_cmd.add_argument("folder", nargs="?")
+    clone_cmd.add_argument("--deep", action="store_true", help=deep_help)
     guard_cmd = sub.add_parser("guard", help="check a folder's AI-agent files (CLAUDE.md, .cursorrules, hooks...)")
     guard_cmd.add_argument("folder", nargs="?", default=".")
     guard_cmd.add_argument("--no-quarantine", action="store_true", help="only report, don't rename files")
+    guard_cmd.add_argument("--deep", action="store_true", help=deep_help)
     args = parser.parse_args(argv)
 
     if args.command == "agent-hook":
         return gate.agent_hook()
     if args.command == "clone":
-        return clone.clone(args.url, args.folder)
+        return clone.clone(args.url, args.folder, use_deep=args.deep)
     if args.command == "guard":
         if not os.path.isdir(args.folder):
             print(f"commit-warden: no folder called {args.folder}")
             return 2
-        return 1 if clone.guard(args.folder, quarantine=not args.no_quarantine) else 0
+        return 1 if clone.guard(args.folder, quarantine=not args.no_quarantine, use_deep=args.deep) else 0
     if args.command == "install":
         result = hook.install(args.force) or 0
         if args.agent:

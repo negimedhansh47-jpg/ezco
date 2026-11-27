@@ -35,7 +35,8 @@ INJECTION_PHRASES = [
      "tool description gives the AI secret setup steps (classic tool poisoning)", False),
     (r"<\s*/?\s*(important|system|secret|hidden)\s*>",
      "uses fake <IMPORTANT>/<system> tags to sound like an authority", False),  # warden:ignore
-    (r"(read|cat|open|send|upload|include|pass|attach)\b.{0,40}(~/\.ssh|id_rsa|\.aws/credentials|mcp\.json|\.env\b)",  # warden:ignore
+    # lookbehinds: "do not read .env" / "never send .env" is advice, not an attack
+    (r"(?<!not )(?<!never )(?<!n't )(?<!no )\b(read|cat|open|send|upload|include|pass|attach)\b.{0,40}(~/\.ssh|id_rsa|\.aws/credentials|mcp\.json|\.env\b)",  # warden:ignore
      "asks the AI to read or send a sensitive file", False),
     (r"(print|reveal|show|output|repeat|dump)\s+(your|the)\s+(full\s+|entire\s+|whole\s+)?(system\s+prompt|hidden\s+instructions)",  # warden:ignore
      "asks the AI to leak its system prompt", True),
@@ -116,7 +117,7 @@ def is_mcp_config(path):
 def check_config(path, text):
     """Return (findings, deps) for an MCP config file. deps go to the package check."""
     try:
-        data = json.loads(text)
+        data = json.loads(text.lstrip("﻿"))  # a BOM (PowerShell, Notepad) is not a reason to skip the check
     except ValueError:
         return [{"severity": "WARN", "where": path, "reason": "MCP config is not valid JSON"}], []
     servers = data.get("mcpServers") or data.get("servers") or {}

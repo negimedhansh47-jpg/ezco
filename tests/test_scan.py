@@ -18,6 +18,11 @@ class ScanTests(unittest.TestCase):
         self.assertIn("AWS", reasons)
         self.assertIn("prompt injection", reasons)
 
+    def test_bom_from_powershell_or_notepad(self):
+        self.assertEqual(cli.dependencies_in("requirements.txt", "﻿reqeusts\n"), [("reqeusts", "pypi")])
+        self.assertEqual(cli.dependencies_in("package.json", '﻿{"dependencies": {"lodash": "1"}}'),
+                         [("lodash", "npm")])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from commit_warden import leaks, mcp_check
+from commit_warden import deep, leaks, mcp_check
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 SETTINGS_NAMES = {"settings.json", "settings.local.json"}  # inside a .claude folder
@@ -61,7 +61,8 @@ def check_settings(where, text):
 
 def check_file(path, where):
     # errors="replace": one bad byte must not make an agent file "binary" and skip the check
-    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    # utf-8-sig: a BOM must not make settings.json "invalid JSON" and hide its hooks
+    text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     # The repo's author controls warden:ignore marks and .wardenignore, so neither counts here.
     lines = [(n, line.replace(leaks.IGNORE_MARK, "")) for n, line in enumerate(text.splitlines(), start=1)]
     findings = leaks.scan_lines(lines, where) + mcp_check.scan_lines(lines, where, text)
@@ -77,24 +78,45 @@ def check_file(path, where):
     return findings
 
 
-def guard(root, quarantine=True):
-    """Scan root's agent files, print a report, quarantine BLOCKed files. Returns the quarantined paths."""
-    findings, bad = [], []
+def deep_findings(files):
+    """LLM second opinion on {where: text}. Unlike at commit time, a hit here quarantines the file:
+    the LLM can only ADD a reversible rename, never clear what the rules found."""
+    found, note = deep.review("\n".join(f"### {where}\n{text}" for where, text in files.items()))
+    for f in found:
+        named = f["where"].removeprefix("./").replace("\\", "/")
+        match = next((w for w in files if named == w or named.startswith(w + ":")), None)
+        if match is None and len(files) == 1:  # the LLM sometimes writes "<code>:4"; with one file it can only mean that one
+            match = next(iter(files))
+        if match:  # an answer naming no real file stays a warning
+            f["severity"], f["file"] = "BLOCK", match
+    return found, note
+
+
+def guard(root, quarantine=True, use_deep=False):
+    """Scan root's agent files, print a report, quarantine BLOCKed files. Returns the flagged paths."""
+    findings, texts, paths = [], {}, {}
     for path in agent_files(root):
         where = os.path.relpath(path, root).replace("\\", "/")
-        file_findings = check_file(path, where)
-        findings += file_findings
-        if any(f["severity"] == "BLOCK" for f in file_findings):
-            bad.append((path, where))
+        findings += [dict(f, file=where) for f in check_file(path, where)]
+        texts[where] = Path(path).read_text(encoding="utf-8", errors="replace")
+        paths[where] = path
+    note = None
+    if use_deep and texts:
+        extra, note = deep_findings(texts)
+        findings += extra
+    bad_names = sorted({f["file"] for f in findings if f["severity"] == "BLOCK" and "file" in f})
+    bad = [(paths[w], w) for w in bad_names]
     for f in findings:
         print(f"[{f['severity']}] {f['where']}: {f['reason']}")
+    if note:
+        print(f"note: {note}")
     if not bad:
         print("commit-warden: agent files look clean" if not findings else
               f"\ncommit-warden: {len(findings)} warning(s) in agent files, nothing quarantined. Read them before opening an agent here.")
         return []
     if not quarantine:
         print(f"\ncommit-warden: {len(bad)} agent file(s) look dangerous. Do NOT open an AI agent here until you have read them.")
-        return []
+        return [p for p, _ in bad]
     print(f"\ncommit-warden: quarantined {len(bad)} file(s) so no AI agent loads them:")
     for path, where in bad:
         os.replace(path, path + ".quarantined")  # replace: a pre-shipped .quarantined file can't block the rename
@@ -112,11 +134,11 @@ def default_folder(url):
     return name.removesuffix(".git") or "repo"
 
 
-def clone(url, folder=None):
+def clone(url, folder=None, use_deep=False):
     folder = folder or default_folder(url)
     # "--" so a URL starting with "-" can't be read as a git option. Submodules are not fetched.
     code = subprocess.run(["git", "clone", "--", url, folder]).returncode
     if code != 0:
         return code
     print(f"\ncommit-warden: checking the agent files in {folder} ...")
-    return 1 if guard(folder) else 0
+    return 1 if guard(folder, use_deep=use_deep) else 0
