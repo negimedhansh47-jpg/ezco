@@ -26,12 +26,26 @@ If `warden` isn't found (or Windows blocks `warden.exe`), use `python -m commit_
 | `warden install` | Turn on the check for every commit in this repo |
 | `warden scan` | Scan the whole folder now (or `warden scan file.py folder/`) |
 | `warden scan --deep` | Same, plus the LLM review (needs `GROQ_API_KEY`) |
-| `warden install --agent` | Also stop Claude Code from **installing** a fake package (see below) |
+| `warden install --agent [claude\|codex\|gemini\|all]` | Also stop an AI agent from **installing** a fake package (see below). Default: `claude` |
 | `warden clone <url> [folder]` | Clone a repo and quarantine dangerous AI-agent files (see below) |
 | `warden guard [folder]` | Check a folder's AI-agent files before opening an agent there |
 | `warden uninstall` | Turn it off |
 
-**Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to this project's `.claude/settings.json`. Before Claude Code runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked; a fake or typo package cancels the command and the agent is told why, so it picks the real package instead. It covers both Claude Code's Bash tool and its PowerShell tool (Windows). Checked against the Claude Code hooks docs (PreToolUse, exit code 2 = block, stderr goes to Claude) and tested by piping hook JSON through PowerShell and sh. Live-tested in a real Claude Code session on Windows (Nov 27, 2026): `pip install reqeusts-toolbeltz` was cancelled and Claude was told to use `requests-toolbelt`, and `pip install requests` ran normally. commit-warden must be pip-installed, because the hook runs `python -m commit_warden`.
+**Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to the agent's project settings (`.claude/settings.json`, `.codex/hooks.json` or `.gemini/settings.json`). Before the agent runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked. A fake or typo package gets the command denied, and the agent is told why, so it picks the real package instead. The hook answers with each tool's documented JSON "deny", so it works whichever shell runs it (cmd, PowerShell, sh, bash). commit-warden must be pip-installed, because the hook runs `python -m commit_warden`. Codex asks you to review and trust a new hook before it runs.
+
+## Which agents are covered
+
+| | Claude Code | Codex CLI | Gemini CLI | Cursor | Any other agent |
+|---|---|---|---|---|---|
+| Commit hook (git) | Yes | Yes | Yes | Yes | Yes, if it commits with git and doesn't use `--no-verify` |
+| Clone guard: instruction files | `CLAUDE.md` | `AGENTS.md`, `AGENTS.override.md` | `GEMINI.md` | `.cursor/rules/*.mdc`, `.cursorrules`, `AGENTS.md` | Windsurf, Cline, Copilot files |
+| Clone guard: hooks + MCP servers | `.claude/settings.json`, `.mcp.json` | `.codex/hooks.json`, `.codex/config.toml` | `.gemini/settings.json` | `.cursor/hooks.json`, `.cursor/mcp.json` | `.vscode/mcp.json` |
+| Install gate | Yes, **live-tested** (Windows) | Yes, format from Codex docs, **not live-tested** | Yes, format from Gemini docs, tested by piping its hook JSON through cmd, PowerShell and sh, **not live-tested in Gemini** | **No** (see below) | No |
+
+- **No Cursor install gate, on purpose.** Cursor's docs don't say whether a hook answering "allow" skips your normal approval prompt. If it does, a gate that allows clean commands would auto-run every command, and Cursor would get *less* safe. The clone guard still covers Cursor's files.
+- Formats and sources: [docs/research-harnesses.md](docs/research-harnesses.md). CI runs the tests on Linux, macOS and Windows, with Python 3.11 to 3.13.
+- **Live tests:** Claude Code on Windows (Nov 27, 2026). `pip install reqeusts-toolbeltz` was denied with the reason shown to Claude, and `pip install requests` ran normally.
+- **Try it yourself in Codex or Gemini:** in a throwaway git repo, run `warden install --agent codex` (or `gemini`) and start the agent there (trust the folder or hook if asked). Ask it to run `pip install reqeusts-toolbeltz`: it should be denied with the reason. Then `pip install requests` should run normally. Please report the result in an issue.
 
 ## Clone guard: protect yourself from repos you pull in
 
@@ -39,7 +53,7 @@ If `warden` isn't found (or Windows blocks `warden.exe`), use `python -m commit_
 warden clone https://github.com/someone/repo
 ```
 
-A repo you clone can attack **you**, not just your commits. Its `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, Cursor `.mdc` rules or `copilot-instructions.md` can hide instructions for your AI agent (invisible Unicode, "ignore previous instructions..."). Its `.mcp.json` can launch a server, and its `.claude/settings.json` can hold a hook that runs a command on your machine.
+A repo you clone can attack **you**, not just your commits. Its `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, Cursor `.mdc` rules or `copilot-instructions.md` can hide instructions for your AI agent (invisible Unicode, "ignore previous instructions..."). Its `.mcp.json` can launch a server, and its `.claude/settings.json`, `.cursor/hooks.json`, `.codex/hooks.json`, `.codex/config.toml` or `.gemini/settings.json` can hold a hook that runs a command on your machine. When a hook runs a script shipped in the repo (`bash .cursor/hooks/setup.sh`), the script is checked too.
 
 `warden clone` runs `git clone`, then checks every one of those files. Any file with a BLOCK finding is renamed to `<name>.quarantined`, so no agent loads it. The report says what was found and how to rename it back. Hidden "tag" characters are decoded, so you see the smuggled message. In a cloned repo, `warden:ignore` marks and `.wardenignore` are **not** honoured, because the repo's author wrote them.
 
@@ -94,7 +108,7 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 | Prompt injection / hidden Unicode in agent files | Yes | Partly (in source code) | Yes (zero-width, MCP tool text) | No | No | Lists the files, doesn't judge them |
 | MCP config check | Yes | Secrets only | Yes | No | No | Lists servers only |
 | Pre-commit hook | Yes | Yes | Yes | Yes | No | No |
-| Stops an agent's install before it runs | Yes, Claude Code Bash + PowerShell, tested on Windows | Not stated | Listed as an integration, no details | No | Yes, Claude Code + Codex, npm only, macOS/Linux builds | No |
+| Stops an agent's install before it runs | Yes: Claude Code (live-tested), Codex, Gemini CLI | Not stated | Listed as an integration, no details | No | Yes, Claude Code + Codex, npm only, macOS/Linux builds | No |
 | Checks `.claude/settings.json` hook commands | Yes | Secrets only | Partly (SessionStart hook injection) | No | No | Yes, lists them |
 | Quarantines a cloned repo's agent files before an agent opens them | **Yes** (`warden clone`) | Not stated | Not stated | No | No | No: "Nothing is edited, quarantined or scored" |
 | Optional LLM review | Yes, Groq, secrets redacted, can only add warnings | Yes, Gemini | No | No | No | No |
@@ -109,7 +123,7 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 - Injection phrases are English keyword rules; clever rewording gets past them (that's what `--deep` is for). A single phrase only blocks in agent files and MCP tool code; elsewhere (e.g. docs that quote an attack) it warns.
 - If PyPI/npm can't be reached, unknown packages get a WARN, not a BLOCK, so a network hiccup never stops your work.
 - Deep mode is tested offline with a fake LLM, and was run live once on Groq with `openai/gpt-oss-120b`. Override the model with `WARDEN_MODEL`.
-- The clone guard checks only the agent files listed above. It doesn't check `.claude/commands`, skills, `statusLine` commands, or a repo's normal code.
+- The clone guard checks only the agent files listed above. It doesn't check `.claude/commands`, skills, `statusLine` commands, or a repo's normal code. It follows hook commands into scripts inside the repo, but not Windows-style `.\script.ps1` paths.
 
 ## Test results (Nov 27, 2026)
 
