@@ -26,7 +26,10 @@ If `warden` isn't found (or Windows blocks `warden.exe`), use `python -m commit_
 | `warden install` | Turn on the check for every commit in this repo |
 | `warden scan` | Scan the whole folder now (or `warden scan file.py folder/`) |
 | `warden scan --deep` | Same, plus the LLM review (needs `GROQ_API_KEY`) |
+| `warden install --agent` | Also stop Claude Code from **installing** a fake package (see below) |
 | `warden uninstall` | Turn it off |
+
+**Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to this project's `.claude/settings.json`. Before Claude Code runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked; a fake or typo package cancels the command and the agent is told why, so it picks the real package instead.
 
 **False alarm? Three ways out:**
 

@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 
-from commit_warden import deep, hook, leaks, mcp_check, packages
+from commit_warden import deep, gate, hook, leaks, mcp_check, packages
 
 ENV_FILE = re.compile(r"^\.env(\.(?!example$|sample$|template$)[\w.-]+)?$")  # .env, .env.local; not .env.example
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", ".next"}
@@ -130,11 +130,19 @@ def main(argv=None):
     hook_cmd.add_argument("--deep", action="store_true")
     install_cmd = sub.add_parser("install", help="turn on the check for every commit in this repo")
     install_cmd.add_argument("--force", action="store_true", help="replace an existing pre-commit hook")
+    install_cmd.add_argument("--agent", action="store_true",
+                             help="also check Claude Code's package installs before they run")
     sub.add_parser("uninstall", help="remove the commit-warden hook")
+    sub.add_parser("agent-hook", help="what Claude Code runs before each shell command")
     args = parser.parse_args(argv)
 
+    if args.command == "agent-hook":
+        return gate.agent_hook()
     if args.command == "install":
-        return hook.install(args.force) or 0
+        result = hook.install(args.force) or 0
+        if args.agent:
+            gate.install_agent()
+        return result
     if args.command == "uninstall":
         return hook.uninstall() or 0
 
