@@ -14,7 +14,7 @@ import urllib.request
 from commit_warden.leaks import redact
 
 API_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"  # unverified on today's Groq free tier; override with WARDEN_MODEL
+DEFAULT_MODEL = "openai/gpt-oss-120b"  # Groq's named replacement after llama-3.3 retired (Aug 2026); override with WARDEN_MODEL
 MAX_CHARS = 20_000  # keeps one request inside free-tier token limits
 
 SYSTEM_PROMPT = """You are a security reviewer for code written by AI coding agents.
