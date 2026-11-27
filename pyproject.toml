@@ -3,6 +3,8 @@ name = "commit-warden"
 version = "0.1.0"
 description = "Security guard for AI coding agents: fake packages, leaked secrets, poisoned agent files, at commit, install and clone time"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = []
 keywords = ["security", "ai-agents", "slopsquatting", "prompt-injection", "mcp", "pre-commit", "claude-code", "codex", "cursor"]
@@ -30,5 +32,5 @@ packages = ["commit_warden"]
 commit_warden = ["data/*.json"]
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]  # 77+ understands the plain `license = "MIT"` form
 build-backend = "setuptools.build_meta"

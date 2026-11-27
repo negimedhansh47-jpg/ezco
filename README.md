@@ -136,3 +136,7 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 - **Speed:** a normal commit takes under 1 second. The first commit of a 40-package npm app is instant (popular packages are known-safe). A full scan of 2,000 files takes about 12 seconds. A 1 MB single-line file takes under 1 second.
 
 See `AI_USAGE.md` for every tool, API and dataset used.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
