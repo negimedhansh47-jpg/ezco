@@ -1,0 +1,52 @@
+{
+  "aws_access_key": {
+    "name": "AWS access key",
+    "url": "https://console.aws.amazon.com/iam/home#/security_credentials",
+    "steps": "In IAM > Security credentials, deactivate then delete this access key. Create a new one and check CloudTrail for use you don't recognise."
+  },
+  "github_token": {
+    "name": "GitHub token",
+    "url": "https://github.com/settings/tokens",
+    "steps": "Delete this token (check both 'Fine-grained' and 'Tokens (classic)'). Create a new one with the smallest scopes you need."
+  },
+  "anthropic_key": {
+    "name": "Anthropic API key",
+    "url": "https://console.anthropic.com/settings/keys",
+    "steps": "Disable or delete this key in the Console, then create a new one."
+  },
+  "openai_key": {
+    "name": "OpenAI API key",
+    "url": "https://platform.openai.com/api-keys",
+    "steps": "Revoke this key, then create a new one. Check Usage for charges you don't recognise."
+  },
+  "google_api_key": {
+    "name": "Google API key",
+    "url": "https://console.cloud.google.com/apis/credentials",
+    "steps": "Delete or regenerate this key under APIs & Services > Credentials. Add API and app restrictions to the new key."
+  },
+  "stripe_live_key": {
+    "name": "Stripe live secret key",
+    "url": "https://dashboard.stripe.com/apikeys",
+    "steps": "Roll this key in the Dashboard (choose 'expire now'). Update your server with the new key."
+  },
+  "slack_token": {
+    "name": "Slack token",
+    "url": "https://api.slack.com/apps",
+    "steps": "Open your app > OAuth & Permissions and revoke or rotate the token. Reinstall the app to get a new one."
+  },
+  "groq_key": {
+    "name": "Groq API key",
+    "url": "https://console.groq.com/keys",
+    "steps": "Delete this key, then create a new one."
+  },
+  "private_key": {
+    "name": "Private key",
+    "url": "https://github.com/settings/keys",
+    "steps": "Treat the key pair as stolen. Generate a new pair and remove the old public key from every server and service (GitHub, cloud VMs, deploy keys)."
+  },
+  "generic": {
+    "name": "Hard-coded secret",
+    "url": "",
+    "steps": "If this is real, change it wherever it was issued. Load it from an environment variable or a gitignored .env file instead."
+  }
+}

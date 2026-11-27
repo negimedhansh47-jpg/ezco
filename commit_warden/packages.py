@@ -135,7 +135,7 @@ def check_one(name, ecosystem):
             problems = assess(name, ecosystem, info)
         except (urllib.error.URLError, TimeoutError) as error:
             problems = [("WARN", f"could not reach registry ({error})")]
-    return [{"package": name, "ecosystem": ecosystem, "severity": s, "reason": r}
+    return [{"severity": s, "where": f"{ecosystem} package '{name}'", "reason": r}
             for s, r in problems]
 
 
