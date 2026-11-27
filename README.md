@@ -77,6 +77,28 @@ python -m commit_warden scan demo
 python -m unittest discover -s tests
 ```
 
+## How it compares (honest table)
+
+Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their docs don't say. It does **not** mean the tool can't do it. slopgate-cli's npm page refused automated reading, so its column comes from Socket.dev's copy of its README and is **unverified**.
+
+| Feature | commit-warden | [slopscan](https://github.com/DARusrus/slopscan) | [depfence](https://github.com/ericrihm/depfence) | [gitleaks](https://github.com/gitleaks/gitleaks) | slopgate-cli (unverified) | [What's Inherited](https://github.com/stcmain/whats-inherited-mcp) |
+|---|---|---|---|---|---|---|
+| Fake (AI-invented) packages | Yes: PyPI + npm, live registry | Yes, live registry check is opt-in | Yes, 14 ecosystems, from curated lists | No | Yes, npm only | No |
+| Typos of popular packages | Yes | Not stated | Yes | No | Yes | No |
+| Leaked secrets | Yes | Yes | Yes | Yes (the most mature here) | No | No (reads env var names only) |
+| Exact revoke steps per key | Yes | Not stated | Not stated | Not stated | No | No |
+| Prompt injection / hidden Unicode in agent files | Yes | Partly (in source code) | Yes (zero-width, MCP tool text) | No | No | Lists the files, doesn't judge them |
+| MCP config check | Yes | Secrets only | Yes | No | No | Lists servers only |
+| Pre-commit hook | Yes | Yes | Yes | Yes | No | No |
+| Stops an agent's install before it runs | Yes, Claude Code Bash + PowerShell, tested on Windows | Not stated | Listed as an integration, no details | No | Yes, Claude Code + Codex, npm only, macOS/Linux builds | No |
+| Checks `.claude/settings.json` hook commands | Yes | Secrets only | Partly (SessionStart hook injection) | No | No | Yes, lists them |
+| Quarantines a cloned repo's agent files before an agent opens them | **Yes** (`warden clone`) | Not stated | Not stated | No | No | No: "Nothing is edited, quarantined or scored" |
+| Optional LLM review | Yes, Groq, secrets redacted, can only add warnings | Yes, Gemini | No | No | No | No |
+
+**What only commit-warden does (by these tools' own docs):** quarantining a cloned repo's agent files before an agent loads them, and giving revoke steps for each leaked key. It also covers commit time, install time and clone time in one zero-dependency tool.
+
+**Where others are stronger:** depfence covers far more ecosystems (Cargo, Go, Maven...) and does SBOMs. gitleaks has much deeper secret rules and scans git history. What's Inherited gives a fuller inventory of what a repo hands an agent (skills, subagents, imports).
+
 ## Limits (honest list)
 
 - Secret detection uses patterns. Unusual secret formats are missed, and deep-mode redaction only hides what the patterns catch.
