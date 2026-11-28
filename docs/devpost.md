@@ -75,4 +75,5 @@ python, git, github-actions, groq, pypi, npm
 | Google Fonts (Bricolage Grotesque, JetBrains Mono) | Web fonts | Typefaces on the landing page |
 | GitHub Pages | Hosting | Serving the landing page from `docs/` |
 
-Code: https://github.com/negimedhansh47-jpg/commit-warden
+Code: https://github.com/negimedhansh47-jpg/ezco
+Site: https://negimedhansh47-jpg.github.io/ezco/

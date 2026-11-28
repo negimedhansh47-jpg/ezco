@@ -1,5 +1,7 @@
 # ezco
 
+Website: https://negimedhansh47-jpg.github.io/ezco/
+
 A security guard for commits written by AI coding agents. It runs before every `git commit` and **blocks the commit** if it finds:
 
 - **Fake or suspicious packages.** AI tools invent package names that don't exist (about 1 in 5 in one study of 576,000 code samples). Attackers register those names ("slopsquatting"). Blocks packages that don't exist and typos of popular packages that almost nobody uses. Checks `requirements.txt`, `pyproject.toml`, `package.json` and packages launched by MCP configs.
@@ -10,7 +12,7 @@ A security guard for commits written by AI coding agents. It runs before every `
 ## Install
 
 ```
-pip install git+https://github.com/negimedhansh47-jpg/commit-warden
+pip install git+https://github.com/negimedhansh47-jpg/ezco
 cd your-project
 ezco install
 ```
