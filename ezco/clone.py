@@ -148,7 +148,7 @@ def check_settings(where, text, root=None):
     for command in commands:
         shown = command if len(command) <= 120 else command[:117] + "..."
         scripts = [name for name, path in repo_scripts(command, root)
-                   if dangerous(path.read_text(encoding="utf-8", errors="replace"))] if root else []
+                   if dangerous(mcp_check.decode(path.read_bytes()))] if root else []
         if dangerous(command) or scripts:
             via = f" (inside {scripts[0]})" if scripts else ""
             findings.append({"severity": "BLOCK", "where": where,
@@ -165,9 +165,9 @@ def check_file(path, where, root=None):
         return [{"severity": "BLOCK", "where": where, "reason": "agent file is a link to a file outside this repo "
                  f"({Path(path).resolve()}): your agent would read that file as instructions"}]
     try:
-        # errors="replace": one bad byte must not make an agent file "binary" and skip the check
-        # utf-8-sig: a BOM must not make settings.json "invalid JSON" and hide its hooks
-        text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+        # errors="replace" (in decode): one bad byte must not make an agent file "binary" and skip the check
+        # BOM removed: it must not make settings.json "invalid JSON" and hide its hooks
+        text = mcp_check.decode(Path(path).read_bytes()).removeprefix(chr(0xFEFF))
     except OSError as error:  # too-long path, locked file: say so, and keep checking the other files
         return [{"severity": "WARN", "where": where, "reason": f"could not read this agent file ({type(error).__name__})"}]
     # The repo's author controls ezco:ignore marks and .ezcoignore, so neither counts here.
@@ -208,7 +208,7 @@ def guard(root, quarantine=True, use_deep=False):
         findings += [dict(f, file=where) for f in check_file(path, where, root)]
         if not outside_link(path, root):  # never send a file from outside the repo to the LLM
             try:
-                texts[where] = Path(path).read_text(encoding="utf-8", errors="replace")
+                texts[where] = mcp_check.decode(Path(path).read_bytes())
             except OSError:
                 pass
         paths[where] = first_link(path, root) or path  # quarantine renames the link itself
@@ -219,7 +219,7 @@ def guard(root, quarantine=True, use_deep=False):
     bad_names = sorted({f["file"] for f in findings if f["severity"] == "BLOCK" and "file" in f})
     bad = sorted({(paths[w], os.path.relpath(paths[w], root).replace("\\", "/")) for w in bad_names})
     for f in findings:
-        print(f"[{f['severity']}] {f['where']}: {f['reason']}")
+        print(mcp_check.printable(f"[{f['severity']}] {f['where']}: {f['reason']}"))
     if note:
         print(f"note: {note}")
     if not bad:
@@ -232,11 +232,11 @@ def guard(root, quarantine=True, use_deep=False):
     print(f"\nezco: quarantined {len(bad)} file(s) so no AI agent loads them:")
     for path, where in bad:
         os.replace(path, path + ".quarantined")  # replace: a pre-shipped .quarantined file can't block the rename
-        print(f"  {where} -> {where}.quarantined")
-    print(f"Read them first, e.g.  cat \"{bad[0][1]}.quarantined\"\n"
+        print(mcp_check.printable(f"  {where} -> {where}.quarantined"))
+    print(mcp_check.printable(f"Read them first, e.g.  cat \"{bad[0][1]}.quarantined\"\n"
           "Only restore a file you have read and trust (a settings.json hook runs commands on your machine):\n"
           f"  mv \"{bad[0][1]}.quarantined\" \"{bad[0][1]}\"   (works in PowerShell too)\n"
-          "git will show them as deleted until you do; don't commit that.")
+          "git will show them as deleted until you do; don't commit that."))
     return [p for p, _ in bad]
 
 

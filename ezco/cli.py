@@ -31,7 +31,7 @@ def dependencies_in(path, text):
         if name == "pyproject.toml":
             return [(n, "pypi") for n in packages.parse_pyproject(text)]
         return [(n, "npm") for n in packages.parse_package_json(text)]
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, TypeError):  # TypeError: "dependencies": null crashed the commit hook
         return []  # empty or broken file: pip/npm itself will complain about that
 
 
@@ -63,10 +63,10 @@ def scan(paths):
             data = Path(path).read_bytes()
         except OSError:
             continue  # unreadable file
-        if b"\0" in data[:8000]:
+        if b"\0" in data[:8000] and data[:2] not in mcp_check.UTF16_BOMS:
             continue  # binary (git's own test); decoding it would invent "hidden Unicode" out of random bytes
         # errors="replace": one cp1252 byte used to make the whole file "binary" and hide the keys in it
-        text = data.decode("utf-8", errors="replace")
+        text = mcp_check.decode(data)
         findings += text_checks(list(enumerate(text.splitlines(), start=1)), path, text)  # list: both checks read it
         deps += dependencies_in(path, text)
         if mcp_check.is_mcp_config(path):
@@ -81,7 +81,13 @@ def staged():
     """Check only what this commit adds. Returns (findings, deps, text for --deep)."""
     ignore = hook.ignore_patterns()
     findings, deps, review = [], [], []
-    for path, lines in hook.added_lines().items():
+    added = hook.added_lines()
+    for path in hook.staged_files():
+        if path not in added and hook.staged_bytes(path)[:2] in mcp_check.UTF16_BOMS:
+            # git calls UTF-16 binary, so its diff shows no lines: take the lines that weren't in the last commit
+            old = set(hook.head_text(path).splitlines())
+            added[path] = [(n, t) for n, t in enumerate(hook.staged_text(path).splitlines(), start=1) if t not in old]
+    for path, lines in added.items():
         if hook.is_ignored(path, ignore):
             continue
         findings += text_checks(lines, path, hook.staged_text(path))
@@ -107,7 +113,7 @@ def print_report(findings, notes, in_hook):
     if not findings:
         print("ezco: all clear")
     for f in findings:
-        print(f"[{f['severity']}] {f['where']}: {f['reason']}")
+        print(mcp_check.printable(f"[{f['severity']}] {f['where']}: {f['reason']}"))
         if "fix" in f:
             if f["fix"]["url"]:
                 print(f"        revoke at: {f['fix']['url']}")

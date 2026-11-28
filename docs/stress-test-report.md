@@ -112,3 +112,29 @@ Each new kind has revoke steps. The revoke URLs were checked: each returned HTTP
 **False alarms:** across 19,820 real source files (codex, gemini-cli, langfuse, claude-code, awesome-copilot), the split and base64 rules added no BLOCKs.
 
 **Speed:** every regex path was re-timed on 2 MB single lines; each takes 4 s or less.
+
+## Part 4: edge cases
+
+Run with `PYTHONIOENCODING` and `PYTHONUTF8` removed, the way a default Windows Python runs. This machine sets `PYTHONIOENCODING=utf-8` globally, which hid the first bug in every earlier test.
+
+| # | What I did | 0.1.0 / before | Now |
+|---|---|---|---|
+| E1 | Install gate fed JSON through a Windows PowerShell 5.1 pipe, which adds a UTF-8 BOM | **allowed `pip install reqeusts-toolbeltz`**: stdin was read as cp1252, the BOM became junk, the JSON failed to parse and the gate fails open | denied: stdin is read as bytes and decoded as UTF-8 |
+| E2 | `.env`, `requirements.txt` and `CLAUDE.md` written as UTF-16 (what PowerShell 5.1's `>` and `Out-File` write) | `scan` skipped them as binary, `guard` said `agent files look clean` for a UTF-16 injection, and a commit of a UTF-16 `.env` with a GitHub token went through (git calls UTF-16 binary, so its diff has no lines) | all three caught. A staged UTF-16 file is checked line by line against the last commit |
+| E3 | `.ezcoignore` saved as UTF-16 | `ezco scan` crashed with `UnicodeDecodeError` | read normally |
+| E4 | `package.json` with `"dependencies": null` or a list; `pyproject.toml` with `dependencies = [1]` | traceback (in the commit hook this blocks every commit) | ignored, like any other broken file |
+| E5 | `pyproject.toml` with `dependencies = "requests"` (a string, not a list) | looked up `r`, `e`, `q`... one letter at a time | ignored |
+| E6 | Report lines holding terminal escape codes or bidi marks (file names in a cloned repo, possible on macOS/Linux) | printed raw in a UTF-8 terminal, so a file name could rewrite or hide report lines | escaped (`\x1b`, `\u202e`) |
+| E7 | Existing pre-commit hook: refuse, `--force`, both run, reinstall, `uninstall` restores it; a failing hook stops the commit before ezco | works | unchanged |
+| E8 | `core.hooksPath` set to `.husky/_`, `ezco install` run from a subfolder | hooks land in `.husky/_`, key commit blocked | unchanged |
+| E9 | First commit in an empty repo; commit on a detached HEAD; 4 commits at once in 4 worktrees of one repo | all checked correctly | unchanged |
+| E10 | Registry offline, 429, 503, connection reset, bad JSON, stats-only timeout (mocked `urlopen`) | every case a WARN `could not check this package`, never a crash | unchanged (fail-open by design) |
+| E11 | Registry that hangs, 30 unknown names in one install | gate allows after 40 s (10 s timeout, 8 lookups at a time) | unchanged, known limit |
+| E12 | Space, accented and RTL-mark folder names; `claude.md` / `Agents.MD` case variants | all scanned and guarded | unchanged |
+| E13 | 20,000 random shell strings through the gate parser | 0 exceptions | unchanged |
+| E14 | Gate hook command run by `cmd.exe` | `'C:' is not recognized`: cmd reads `C:/...` as a switch | known limit. Claude Code uses Git Bash or PowerShell; Codex and Gemini CLI on Windows are unverified |
+| E15 | Malformed `.mcp.json` / `settings.json` in a clone (`null`, strings and lists where objects belong) | no crash; reported clean, since none of these shapes match a documented hook or server format (not tested in the agents themselves) | unchanged |
+
+**Tests:** 6 new (`tests/test_stress3.py`, class `Part4`). All 6 fail on 34ddd59 and pass now. 126 tests, 2 skipped on Windows.
+
+**Score:** corpus unchanged at clone 44/47, harness 44/44, gate 98/98.

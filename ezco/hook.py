@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ezco import mcp_check
+
 HOOK_MARK = "# installed by ezco"
 
 
@@ -24,16 +26,19 @@ def staged_files():
     return [p for p in out.split("\0") if p]
 
 
+def staged_bytes(path):
+    """The version of the file that is about to be committed (not the one on disk), as bytes."""
+    return subprocess.run(["git", "show", f":{path}"], capture_output=True).stdout
+
+
 def staged_text(path):
-    """The version of the file that is about to be committed (not the one on disk)."""
-    _, out = git("show", f":{path}")
-    return out
+    return mcp_check.decode(staged_bytes(path))
 
 
 def head_text(path):
     """The file as it was in the last commit, or '' (new file, or the repo's first commit)."""
-    code, out = git("show", f"HEAD:{path}")
-    return out if code == 0 else ""
+    result = subprocess.run(["git", "show", f"HEAD:{path}"], capture_output=True)
+    return mcp_check.decode(result.stdout) if result.returncode == 0 else ""
 
 
 def added_lines():
@@ -60,8 +65,8 @@ def ignore_patterns(root="."):
     path = Path(root) / ".ezcoignore"
     if not path.exists():
         return []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    return [ln.strip() for ln in lines if ln.strip() and not ln.startswith("#")]
+    lines = mcp_check.decode(path.read_bytes()).splitlines()  # strict UTF-8 crashed on a PowerShell-written file
+    return [ln.strip().lstrip(chr(0xFEFF)) for ln in lines if ln.strip() and not ln.startswith("#")]
 
 
 def is_ignored(path, patterns):

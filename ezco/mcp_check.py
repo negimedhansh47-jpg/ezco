@@ -54,6 +54,20 @@ PIPE_SHELL = re.compile(r"\|\s*(sudo\s+)?(/[\w./-]{0,60}/)?(sh|bash|zsh|dash|ksh
 RUN_FETCHED = re.compile(r"\b(sh|bash|zsh|source)\s+(-c\s+[\"']?\$\(|<\()\s*(curl|wget)\b|(^|\s)\.\s+<\(\s*(curl|wget)\b"
                          r"|\b(iex|invoke-expression)\b[\s(]*(new-object\s+net\.webclient\s*\)?\s*\.\s*downloadstring|iwr|irm|"
                          r"invoke-webrequest|invoke-restmethod)\b", re.IGNORECASE)
+UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
+# raw string: re reads these escapes itself, so the source stays ASCII
+TERMINAL_CODES = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+
+
+def decode(data):
+    """File bytes to text. UTF-16 with a BOM is what Windows PowerShell 5.1's `>` and Out-File write;
+    0.1.0 read it as binary (scan, commit) or as noise (guard) and said all clear."""
+    return data.decode("utf-16" if data[:2] in UTF16_BOMS else "utf-8", errors="replace")
+
+
+def printable(text):
+    """Escape terminal control codes and bidi marks, so a cloned repo's file names can't rewrite ezco's report."""
+    return TERMINAL_CODES.sub(lambda m: m.group().encode("unicode_escape").decode(), text)
 
 
 def runs_download(line):

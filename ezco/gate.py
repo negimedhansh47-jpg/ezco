@@ -10,7 +10,7 @@ import shlex
 import sys
 from pathlib import Path
 
-from ezco import packages
+from ezco import mcp_check, packages
 
 # (command words, ecosystem). Longest prefixes first so "uv pip install" wins over "uv".
 INSTALLERS = [
@@ -157,7 +157,11 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
     documents, so it works whichever shell runs it (exit codes get changed by PowerShell). Never blocks on its own errors."""
     blocks = []
     try:
-        event = json.loads(stdin.read().lstrip(chr(0xFEFF)))  # Windows shells may prepend a BOM
+        # Bytes, not text: stdin's text mode uses the locale codepage (cp1252), which turned the BOM Windows
+        # PowerShell adds into junk, so the JSON failed to parse and 0.1.0 allowed every install.
+        raw = stdin.buffer.read() if hasattr(stdin, "buffer") else stdin.read()
+        text = mcp_check.decode(raw) if isinstance(raw, bytes) else raw
+        event = json.loads(text.lstrip(chr(0xFEFF)))
         command = event.get("tool_input", {}).get("command", "")
         command = shlex.join(command) if isinstance(command, list) else command  # some harnesses send argv lists
         blocks = [f for f in packages.check_packages(sorted(set(parse_install(command)))) if f["severity"] == "BLOCK"]
@@ -181,8 +185,9 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
 
 
 def hook_command(harness="claude"):
-    # Forward slashes work in sh, bash, PowerShell and cmd; quotes only when needed,
-    # because PowerShell can't run a quoted path without `&`.
+    # Forward slashes work in sh, bash and PowerShell; quotes only when needed, because PowerShell can't run a
+    # quoted path without `&`. cmd.exe can't run C:/... at all (it reads /Users as a switch): no supported
+    # harness is documented to use cmd, so that stays a known limit.
     python = sys.executable.replace("\\", "/")
     python = python if " " not in python else chr(34) + python + chr(34)
     return f"{python} -m ezco agent-hook" + ("" if harness == "claude" else f" --for {harness}")

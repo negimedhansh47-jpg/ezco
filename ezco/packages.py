@@ -60,15 +60,17 @@ def parse_requirements(text):
 def parse_pyproject(text):
     """Dependencies from pyproject.toml (the modern uv/pip way), including optional groups."""
     project = tomllib.loads(text).get("project", {})
-    specs = list(project.get("dependencies", []))
-    for group in project.get("optional-dependencies", {}).values():
-        specs += group
+    groups = [project.get("dependencies", []), *project.get("optional-dependencies", {}).values()]
+    # lists of strings only: `dependencies = "requests"` was looked up letter by letter (r, e, q...)
+    specs = [s for group in groups if isinstance(group, list) for s in group if isinstance(s, str)]
     return parse_requirements("\n".join(specs))  # same "name>=1.0" format as requirements.txt
 
 
 def parse_package_json(text):
     data = json.loads(text)
-    deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
+    # "dependencies": null crashed the commit hook with a traceback
+    deps = {k: v for key in ("dependencies", "devDependencies") if isinstance(data.get(key), dict)
+            for k, v in data[key].items()}
     # skip "file:", "link:", "workspace:", "npm:" aliases, git and GitHub ("user/repo") versions
     return [name for name, version in deps.items()
             if isinstance(version, str) and ":" not in version and "/" not in version]

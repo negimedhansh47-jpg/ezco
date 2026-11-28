@@ -272,7 +272,7 @@ class StressTest3(unittest.TestCase):
     def test_unreadable_agent_file_does_not_crash(self):
         with tempfile.TemporaryDirectory() as repo:
             Path(repo, "AGENTS.md").write_text("ok\n")
-            with mock.patch.object(Path, "read_text", side_effect=PermissionError):
+            with mock.patch.object(Path, "read_bytes", side_effect=PermissionError):
                 flagged, out = quiet(clone.guard, repo, quarantine=False)
             self.assertEqual(flagged, [])
             self.assertIn("could not read", out)
