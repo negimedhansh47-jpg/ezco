@@ -6,7 +6,7 @@
 | Claude Sonnet and Claude Haiku (Anthropic), run as Claude Code sub-agents | AI testing assistant | Writing independent labelled test sets (commits, cloned repos, install commands), acting as a first-time user to stress-test setup, and reading competitors' docs for the comparison table |
 | Groq API (LLM, default model `openai/gpt-oss-120b`) | AI API | Optional `--deep` mode: second-opinion review of redacted code |
 | Python standard library (`urllib`, `difflib`, `concurrent.futures`, `unittest`, `tomllib`, `shlex`) | Built-in | HTTP calls, lookalike-name matching, parallel lookups, tests, reading Codex TOML configs, splitting hook commands |
-| GitHub Actions (`actions/checkout`, `actions/setup-python`) | CI service | Running the tests and a package build on Linux, macOS and Windows |
+| GitHub Actions (`actions/checkout`, `actions/setup-python`, `pypa/gh-action-pypi-publish`) | CI service | Running the tests and a package build on Linux, macOS and Windows; PyPI release workflow (Trusted Publishing) |
 | `build`, `twine` (PyPA) | Packaging tools | Building the package and checking it is valid for PyPI (dev only, not a dependency) |
 | GitHub code search (via `gh` CLI) | Public API | Finding real Cursor/Codex/Gemini config files to check for false alarms |
 | Official docs: Claude Code, Cursor, OpenAI Codex, Gemini CLI | Documentation | Hook and config formats (summarised in `docs/research-harnesses.md`) |

@@ -137,6 +137,19 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 
 See `AI_USAGE.md` for every tool, API and dataset used.
 
+## Maintainers: publishing to PyPI
+
+Releases use PyPI Trusted Publishing (`.github/workflows/release.yml`). No API token is stored anywhere. It runs only when a `v*` tag is pushed.
+
+1. Create an account at pypi.org/account/register and turn on 2FA (PyPI requires it).
+2. Go to pypi.org/manage/account/publishing and add a **pending publisher**: PyPI project name `commit-warden`, owner `negimedhansh47-jpg`, repository `commit-warden`, workflow `release.yml`, environment `pypi`.
+3. On GitHub: repo Settings > Environments > New environment, name it `pypi`. (Optional: add yourself as a required reviewer, so each release waits for your click.)
+4. Make sure `version` in `pyproject.toml` is the version you want, commit and push.
+5. Tag and push: `git tag v0.1.0` then `git push origin v0.1.0`.
+6. Watch the Actions tab. When the `release` job is green, the package is on pypi.org/project/commit-warden.
+
+A version number can be published only once. For a fix, bump `version` and push a new tag.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
