@@ -58,18 +58,34 @@ def parse_requirements(text):
 
 
 def parse_pyproject(text):
-    """Dependencies from pyproject.toml (the modern uv/pip way), including optional groups."""
-    project = tomllib.loads(text).get("project", {})
-    groups = [project.get("dependencies", []), *project.get("optional-dependencies", {}).values()]
+    """Dependencies from pyproject.toml: [project] (+ optional groups), PEP 735 [dependency-groups], and Poetry."""
+    data = tomllib.loads(text)
+    project = data.get("project", {})
+    groups = [project.get("dependencies", []), *project.get("optional-dependencies", {}).values(),
+              *section(data, "dependency-groups").values()]
     # lists of strings only: `dependencies = "requests"` was looked up letter by letter (r, e, q...)
     specs = [s for group in groups if isinstance(group, list) for s in group if isinstance(s, str)]
+    poetry = section(data, "tool", "poetry")
+    tables = [section(poetry, "dependencies"), section(poetry, "dev-dependencies"),
+              *(section(g, "dependencies") for g in section(poetry, "group").values())]
+    # Poetry: name = "^1.0" or a table. Skip python itself and packages from a path, git, URL or private source.
+    specs += [name for table in tables for name, spec in table.items() if name.lower() != "python" and not any(
+        isinstance(s, dict) and s.keys() & {"path", "git", "url", "file", "source"} for s in (spec if isinstance(spec, list) else [spec]))]
     return parse_requirements("\n".join(specs))  # same "name>=1.0" format as requirements.txt
+
+
+def section(data, *keys):
+    """data[k1][k2]..., or {} when a key is missing or isn't a table."""
+    for key in keys:
+        data = data.get(key) if isinstance(data, dict) else None
+    return data if isinstance(data, dict) else {}
 
 
 def parse_package_json(text):
     data = json.loads(text)
     # "dependencies": null crashed the commit hook with a traceback
-    deps = {k: v for key in ("dependencies", "devDependencies") if isinstance(data.get(key), dict)
+    deps = {k: v for key in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+            if isinstance(data.get(key), dict)
             for k, v in data[key].items()}
     # skip "file:", "link:", "workspace:", "npm:" aliases, git and GitHub ("user/repo") versions
     return [name for name, version in deps.items()

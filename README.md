@@ -41,6 +41,8 @@ If `ezco` isn't found (or Windows blocks `ezco.exe`), use `python -m ezco` inste
 
 **Also from 0.2.1:** `pip install -r file` (and `uv pip install -r`) reads that file, and a bare `npm install` / `pnpm install` / `yarn install` / `bun install` reads `package.json`. Only names the file adds compared with its last commit are checked (a file git doesn't know yet counts as all new), so the packages your project already had, private ones too, aren't looked up again. A requirements file with `--index-url` or `--extra-index-url` is skipped, because its packages may come from a private index. Paths are read from the agent's folder (`cwd` in the hook input; Claude Code documents it, Codex and Gemini CLI are unverified). Not read: `npm ci` (lockfile), `uv sync`, `poetry install`, `-r` files inside `-r` files, and a `cd other && npm install` (the gate reads the agent's folder, not `other`).
 
+**Also from 0.2.1 (commit hook, `scan` and gate):** `pyproject.toml` `[dependency-groups]` (PEP 735) and Poetry `[tool.poetry.dependencies]`, `dev-dependencies` and `group.*.dependencies` are read (Poetry entries from a path, git, URL or a private `source` are skipped), and so are `package.json` `optionalDependencies` and `peerDependencies`.
+
 ## Which agents are covered
 
 | | Claude Code | Codex CLI | Gemini CLI | Cursor | Any other agent |

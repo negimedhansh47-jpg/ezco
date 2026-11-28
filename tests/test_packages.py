@@ -29,6 +29,18 @@ class ParseTests(unittest.TestCase):
         text = '[project]\ndependencies = ["httpx>=0.27", "rich"]\n[project.optional-dependencies]\ndev = ["pytest"]\n'
         self.assertEqual(packages.parse_pyproject(text), ["httpx", "rich", "pytest"])
 
+    def test_more_sections(self):
+        # 0.2.1: PEP 735 groups, Poetry, optional and peer npm deps were not read before
+        text = ('[dependency-groups]\ntest = ["pytest>=8", {include-group = "lint"}]\nlint = ["ruff"]\n'
+                '[tool.poetry.dependencies]\npython = "^3.11"\nfastapi = "^0.110"\nlocal = {path = "../local"}\n'
+                'corp = {version = "1", source = "private"}\nboth = [{version = "1", python = "<3.12"}]\n'
+                '[tool.poetry.dev-dependencies]\nblack = "*"\n[tool.poetry.group.docs.dependencies]\nmkdocs = "^1"\n'
+                '[tool.poetry.group.bad]\ndependencies = "x"\n')
+        self.assertEqual(packages.parse_pyproject(text), ["pytest", "ruff", "fastapi", "both", "black", "mkdocs"])
+        text = '{"optionalDependencies": {"fsevents": "2"}, "peerDependencies": {"react": ">=18"}}'
+        self.assertEqual(packages.parse_package_json(text), ["fsevents", "react"])
+        self.assertEqual(packages.parse_pyproject('dependency-groups = "x"\n[tool]\npoetry = 1\n'), [])
+
 
 class AssessTests(unittest.TestCase):
     def test_missing_package_blocks(self):
