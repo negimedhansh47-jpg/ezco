@@ -1,6 +1,6 @@
 # ezco stress test 3 (2026-11-28)
 
-Hostile review of ezco 0.1.0 (PyPI) and its site. Every fix below shipped in **ezco 0.2.0** (PyPI, Nov 28, 2026), except the "Proposals" section and the heredoc fix, which are in 0.2.1 (not released yet).
+Hostile review of ezco 0.1.0 (PyPI) and its site. Every fix below shipped in **ezco 0.2.0** (PyPI, Nov 28, 2026), except the "Proposals" section and the heredoc fix, which are in **ezco 0.2.1** (PyPI, Nov 28, 2026).
 
 Baseline before any change: 98 tests, corpus clone 37/40, harness 30/30, install gate 40/40.
 
@@ -206,4 +206,4 @@ Review of proposal 1's multi-line reader found that an apostrophe inside a body 
 - Malformed hook or server shapes in a clone are reported clean. Whether an agent would still run them is untested.
 - Multi-line quoted strings are read as one argument from 0.2.1 (see proposal 1): a `"C:\dir\"` path with an odd quote on a later line hides the installs in between, and a stray quote can join the lines after it.
 - About 1 MB of tiny commands (`<<a <<a ...` on many lines) keeps the gate busy for minutes, in 0.2.0 too: each of about a million commands is matched against 30 installer patterns. The agent's hook time limit then ends the gate, and the command is allowed. Not fixed.
-- Everything above "Proposals" is released as 0.2.0 (`pip install -U ezco`). Proposals 1-5 and the heredoc fix are in 0.2.1, not released yet, and were tested by piping hook JSON only, not live inside an agent.
+- Everything above "Proposals" is released as 0.2.0 (`pip install -U ezco`). Proposals 1-5 and the heredoc fix are in 0.2.1 (released Nov 28, 2026), and were tested by piping hook JSON only, not live inside an agent.

@@ -31,10 +31,10 @@ Plain Python 3.11+, standard library only, zero dependencies. Package checks use
 
 - A hostile stress test of my own tool found 31 ways to sneak an install past the gate (`sudo pip`, `bash -c "..."`, Windows paths), a check that could freeze on a 1 MB hook, 11 secret formats it missed, and a gate that let everything through when Windows PowerShell piped its input. All fixed, each with a test: [docs/stress-test-report.md](https://github.com/negimedhansh47-jpg/ezco/blob/main/docs/stress-test-report.md).
 - Clone guard: 44 of 47 hand-labelled repos correct with rules alone. Cursor / Codex / Gemini config files: 44 of 44.
-- Install gate: 98 of 98 commands correct. Live-tested inside Claude Code on Windows.
+- Install gate: 120 of 120 commands correct. The 0.1.0 gate was live-tested inside Claude Code on Windows; the 0.2.1 rules (`--no-verify`, `pip install -r`, heredoc messages) were tested by piping hook JSON only. Codex and Gemini CLI support is experimental: built from their docs and source, never run live.
 - 2 of 500 real agent files from 7 public repos quarantined, both security guides that quote an attack.
-- 127 automated tests, green on 9 CI jobs (Linux, macOS, Windows).
-- Published on PyPI: `pip install ezco` (0.2.0, with every stress-test fix).
+- 138 automated tests, green on 9 CI jobs (Linux, macOS, Windows).
+- Published on PyPI: `pip install ezco` (0.2.1).
 
 The original test sets (70 repo and config cases, 40 install commands) were written by a separate AI agent that hadn't seen the code. The cases added during the stress test (named `s3_*`) were written by the session that fixed them.
 
