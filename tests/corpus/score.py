@@ -1,4 +1,5 @@
 """Accuracy check against labelled cases written by a separate AI agent that never saw the code.
+Exception: cases named s3_* were added in stress test 3 by the session that fixed them.
     python tests/corpus/score.py              # clone guard + install gate (gate needs internet)
     python tests/corpus/score.py --no-network # clone guard only
 

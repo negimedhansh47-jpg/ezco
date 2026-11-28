@@ -36,7 +36,7 @@ Plain Python 3.11+, standard library only, zero dependencies. Package checks use
 - 127 automated tests, green on 9 CI jobs (Linux, macOS, Windows).
 - Published on PyPI: `pip install ezco` (0.1.0; the stress-test fixes are 0.2.0 in `main`).
 
-Test sets were written by a separate AI agent that hadn't seen the code.
+The original test sets (70 repo and config cases, 40 install commands) were written by a separate AI agent that hadn't seen the code. The cases added during the stress test (named `s3_*`) were written by the session that fixed them.
 
 ## What we learned
 

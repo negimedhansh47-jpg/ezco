@@ -75,7 +75,7 @@ Probe: 39 evasive ways to write an install, plus 20 ordinary commands with unusu
 - Read errors become a WARN.
 
 **False-alarm work:**
-- Real repos (awesome-cursorrules, awesome-copilot, gemini-cli, codex, claude-code, langfuse, next.js; shallow clones) went from **1 of 301** agent files quarantined to **2 of 500**. The 199 extra files are the newly guarded paths.
+- Real repos (awesome-cursorrules, awesome-copilot, gemini-cli, codex, claude-code, langfuse, next.js; shallow clones) went from **1 of 301** agent files quarantined to **2 of 500** (run on 537e12d, before the Part 4 change to byte reads). The 199 extra files are the newly guarded paths.
 - The two new false alarms that had a cheap fix were fixed:
   - A key leaked in someone else's file can't attack you, so in a clone it now warns instead of quarantining.
   - `abc123` counts as a placeholder.
@@ -115,7 +115,7 @@ Each new kind has revoke steps. The revoke URLs were checked: each returned HTTP
 
 ## Part 4: edge cases (commits 2644b66, 691333f)
 
-Run with `PYTHONIOENCODING` and `PYTHONUTF8` removed, the way a default Windows Python runs. This machine sets `PYTHONIOENCODING=utf-8` globally, which hid the first bug in every earlier test.
+Run with `PYTHONIOENCODING` and `PYTHONUTF8` removed, the way a default Windows Python runs. This machine sets `PYTHONIOENCODING=utf-8` globally, which hides E1 in any test run here.
 
 | # | What I did | 0.1.0 / before | Now |
 |---|---|---|---|
@@ -138,7 +138,7 @@ Run with `PYTHONIOENCODING` and `PYTHONUTF8` removed, the way a default Windows 
 
 **Tests:** 7 new (`tests/test_stress3.py`, class `Part4`). All 7 fail on 34ddd59 and pass now. 127 tests, 2 skipped on Windows.
 
-**Score:** corpus unchanged at clone 44/47, harness 44/44, gate 98/98.
+**Score:** corpus unchanged at clone 44/47, harness 44/44, gate 98/98. Rerun with every case file written with Windows CRLF line ends (files are now read as bytes, so `\r` is no longer stripped): the same 44/47 and 44/44, with the same 3 misses.
 
 ## Part 1: site UX (commit 69c3a24)
 
@@ -185,6 +185,7 @@ These would be new kinds of behaviour, not fixes to an existing claim. Medhansh 
 - The gate fails open. Offline or a hanging registry means allow, after up to 10 s per 8 unknown names.
 - Shell aliases and functions are not resolved by the gate. `npm install -w web react` looks up `web` once.
 - The gate hook command doesn't run under `cmd.exe`. Codex and Gemini CLI on Windows are unverified.
-- Live gate tests were done only in Claude Code on Windows, on a machine with `PYTHONIOENCODING=utf-8` set. That setting is why bug E1 was never seen there. Codex and Gemini CLI are untested live.
+- Live gate tests were done only in Claude Code on Windows, on a machine with `PYTHONIOENCODING=utf-8` set, so they could not have shown E1. Whether Claude Code itself sends the hook JSON with a BOM is **unverified**: E1 was shown with a PowerShell pipe. Codex and Gemini CLI are untested live.
+- If Python is installed in a folder with a space (`C:\Program Files\Python312`), the gate's hook command is quoted, and PowerShell can't run a quoted path without `&`: the gate doesn't run there. Checked with one PowerShell command; the usual per-user install (`AppData\Local\Programs\Python`) has no space.
 - Malformed hook or server shapes in a clone are reported clean. Whether an agent would still run them is untested.
 - Everything here is in `main` as 0.2.0. `pip install ezco` still gives 0.1.0 until a `v0.2.0` tag is pushed.

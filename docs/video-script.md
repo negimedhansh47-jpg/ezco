@@ -84,6 +84,8 @@ ezco blocked this install: pypi package 'reqeusts-toolbeltz': does not exist on 
 ```
 git init demo-commit
 cd demo-commit
+git config user.name "Your Name"
+git config user.email "you@example.com"
 ezco install
 echo reqeusts-toolbeltz > requirements.txt
 git add .

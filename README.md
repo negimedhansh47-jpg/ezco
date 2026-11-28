@@ -128,12 +128,13 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 - If PyPI/npm can't be reached, unknown packages get a WARN, not a BLOCK, so a network hiccup never stops your work.
 - Deep mode is tested offline with a fake LLM, and was run live once on Groq with `openai/gpt-oss-120b`. Override the model with `EZCO_MODEL`.
 - The clone guard checks only the agent files listed above (from 0.2.0 also `CLAUDE.local.md`, `.claude/agents`, `.claude/commands`, `.claude/skills` and Copilot `*.instructions.md`). It doesn't check `statusLine` commands or a repo's normal code. It follows hook commands into scripts inside the repo, but not Windows-style `.\script.ps1` paths.
+- The install gate doesn't run if Python is installed in a folder with a space (`C:\Program Files\...`) and the agent uses PowerShell: the hook's quoted path needs `&` there. A per-user Python install has no space.
 - The install gate fails open: if the registry can't be reached it allows the install. A registry that hangs makes it wait up to 10 s per batch of 8 unknown names before allowing.
 - More limits found by the stress test: [docs/stress-test-report.md](docs/stress-test-report.md).
 
 ## Test results
 
-**Now (0.2.0 in `main`, Nov 28, 2026):** 127 automated tests. Clone corpus 44 of 47, harness corpus 44 of 44, install-gate corpus 98 of 98 (the corpora grew during stress test 3). On 500 real agent files from 7 public repos, 2 were quarantined, both security guides quoting "ignore previous instructions" as an example. Full report: [docs/stress-test-report.md](docs/stress-test-report.md).
+**Now (0.2.0 in `main`, Nov 28, 2026):** 127 automated tests. Clone corpus 44 of 47, harness corpus 44 of 44, install-gate corpus 98 of 98. The corpora grew during stress test 3: the added cases (`s3_*`) were written by the session that fixed them, not by an independent agent. The original 70 repo cases score 67 of 70. On 500 real agent files from 7 public repos, 2 were quarantined, both security guides quoting "ignore previous instructions" as an example. Full report: [docs/stress-test-report.md](docs/stress-test-report.md).
 
 **Earlier results (Nov 27, 0.1.0):**
 
