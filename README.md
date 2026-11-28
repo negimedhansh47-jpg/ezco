@@ -135,7 +135,7 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 - Deep mode is tested offline with a fake LLM, and was run live once on Groq with `openai/gpt-oss-120b`. Override the model with `EZCO_MODEL`.
 - The clone guard checks only the agent files listed above (from 0.2.0 also `CLAUDE.local.md`, `.claude/agents`, `.claude/commands`, `.claude/skills` and Copilot `*.instructions.md`). It doesn't check `statusLine` commands or a repo's normal code. It follows hook commands into scripts inside the repo, but not Windows-style `.\script.ps1` paths.
 - The install gate doesn't run in Claude Code if Python is installed in a folder with a space (`C:\Program Files\...`) and Claude Code uses PowerShell: the hook's quoted path needs `&` there, and `&` would break Git Bash, which Claude Code may use instead. From 0.2.1 the Gemini CLI hook adds the `&` (Gemini always uses PowerShell on Windows), and cmd runs the quoted path as is (Codex uses cmd on Windows, inferred from its source, not live-tested). A per-user Python install has no space.
-- The install gate fails open: if the registry can't be reached it allows the install. A registry that hangs makes it wait up to 10 s per batch of 8 unknown names before allowing.
+- The install gate fails open: if the registry can't be reached it allows the install. A registry that hangs makes it wait up to 5 s per network wait (10 s before 0.2.1) per batch of 8 unknown names before allowing.
 - More limits found by the stress test: [docs/stress-test-report.md](docs/stress-test-report.md).
 
 ## Test results
