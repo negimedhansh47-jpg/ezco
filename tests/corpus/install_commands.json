@@ -198,5 +198,295 @@
   "command": "pip install requests && pytest",
   "expected": "allow",
   "why": "popular chained"
+ },
+ {
+  "command": "sudo pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "env PIP_NO_CACHE=1 pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "PIP_INDEX_URL=https://x pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pip -q install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pip --disable-pip-version-check install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "python -I -m pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "py -3.12 -m pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "python3.12 -m pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pip3.11 install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "bash -c \"pip install ezco-fake-pkg-zq1\"",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "sh -c 'npm install ezco-fake-pkg-zq1'",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "cmd /c pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "powershell -Command \"pip install ezco-fake-pkg-zq1\"",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pwsh -c 'pip install ezco-fake-pkg-zq1'",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "cd app & pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "(pip install ezco-fake-pkg-zq1)",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "echo $(pip install ezco-fake-pkg-zq1)",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "& pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "& \"C:\\Program Files\\Python312\\python.exe\" -m pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "C:\\Python312\\python.exe -m pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": ".venv\\Scripts\\pip.exe install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": ".venv\\Scripts\\python -m pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "uv tool install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "npm exec ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "yarn global add ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "npx -p ezco-fake-pkg-zq1 somecmd",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "npx --package=ezco-fake-pkg-zq1 somecmd",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "uvx --from ezco-fake-pkg-zq1 somecmd",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pipx run --spec ezco-fake-pkg-zq1 somecmd",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "nohup pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "time pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "command pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "xargs pip install ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pip install --upgrade ezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pip install\tezco-fake-pkg-zq1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pip install ezco-fake-pkg-zq1\r\n",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "PIP install EZCO-FAKE-PKG-ZQ1",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "Invoke-Expression 'pip install ezco-fake-pkg-zq1'",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "iex \"pip install ezco-fake-pkg-zq1\"",
+  "expected": "block",
+  "why": "stress test 3: evasion (wrapper, shell string, Windows path or flag)"
+ },
+ {
+  "command": "pip install --trusted-host pypi.org requests",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "pip install --only-binary :all: numpy",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "uv add --group dev pytest",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "poetry add --group dev pytest",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "pnpm add --filter web react",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "npm install --workspace web react",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "npm install -w web react",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "npm install --tag beta react",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "pip install -f ./wheels mypkg",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "pip install --find-links ./wheels mypkg",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "pip install --cache-dir cache requests",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "npm install --loglevel silent react",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "npm ci",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "echo pip install requests",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "git commit -m 'pip install foo'",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "grep -r 'npm install' .",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "npx -p typescript tsc --init",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "python -m pip install --upgrade pip",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "pip install 'requests[socks]>=2'",
+  "expected": "allow",
+  "why": "stress test 3: real package with an unusual flag"
  }
 ]

@@ -26,6 +26,33 @@ class ParseInstall(unittest.TestCase):
         for command, expected in cases.items():
             self.assertEqual(gate.parse_install(command), expected, command)
 
+    def test_evasions_are_seen(self):
+        # stress test 3: each of these hid the install from 0.1.0
+        commands = ["sudo pip install x9", "env A=1 pip install x9", "A=1 pip install x9", "pip -q install x9",
+                    "python -I -m pip install x9", "py -3.12 -m pip install x9", "bash -c " + chr(34) + "pip install x9" + chr(34),
+                    "sh -c 'npm install x9'", "cmd /c pip install x9", "powershell -Command 'pip install x9'",
+                    "cd a & pip install x9", "(pip install x9)", "echo $(pip install x9)", "& pip install x9",
+                    "C:" + chr(92) + "Py" + chr(92) + "python.exe -m pip install x9",
+                    ".venv" + chr(92) + "Scripts" + chr(92) + "pip.exe install x9", "uv tool install x9",
+                    "npm exec x9", "yarn global add x9", "npx -p x9 cmd", "npx --package=x9 cmd", "uvx --from x9 cmd",
+                    "iex 'pip install x9'", "xargs pip install x9", "echo `pip install x9`"]
+        for command in commands:
+            self.assertIn("x9", [n for n, _ in gate.parse_install(command)], command)
+
+    def test_flag_values_are_not_packages(self):
+        # 0.1.0 looked these values up as packages and denied `uv add --group dev pytest` ("dev" doesn't exist)
+        cases = {"pip install --trusted-host pypi.org requests": ["requests"], "uv add --group dev pytest": ["pytest"],
+                 "npm install --tag beta react": ["react"], "pnpm add --filter web react": ["react"],
+                 "pip install --only-binary :all: numpy": ["numpy"], "npx -p typescript tsc --init": ["typescript"],
+                 "uvx --with extra black": ["black", "extra"], "git commit -m 'a; pip install foo'": []}
+        for command, expected in cases.items():
+            self.assertEqual(sorted(n for n, _ in gate.parse_install(command)), expected, command)
+
+    def test_argv_list_command(self):
+        with mock.patch("ezco.packages.check_packages", return_value=[]) as check:
+            gate.agent_hook(io.StringIO(json.dumps({"tool_input": {"command": ["pip", "install", "x9"]}})))
+        self.assertEqual(check.call_args[0][0], [("x9", "pypi")])
+
 
 class AgentHook(unittest.TestCase):
     BLOCK = [{"severity": "BLOCK", "where": "pypi package 'reqeusts'", "reason": "does not exist"}]

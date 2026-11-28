@@ -50,12 +50,12 @@ def score_commands(path):
     cases = json.loads(path.read_text(encoding="utf-8"))
     right = 0
     for case in cases:
-        out, sys.stdout = sys.stdout, io.StringIO()
+        out, err, sys.stdout, sys.stderr = sys.stdout, sys.stderr, io.StringIO(), io.StringIO()
         try:
             gate.agent_hook(io.StringIO(json.dumps({"tool_input": {"command": case["command"]}})))
             denied = "deny" in sys.stdout.getvalue()
         finally:
-            sys.stdout = out
+            sys.stdout, sys.stderr = out, err
         got = "block" if denied else "allow"
         right += got == case["expected"]
         if got != case["expected"]:

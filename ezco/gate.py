@@ -22,10 +22,29 @@ INSTALLERS = [
     (("yarn", "add"), "npm"), (("pnpm", "add"), "npm"), (("pnpm", "install"), "npm"), (("pnpm", "i"), "npm"),
     (("bun", "add"), "npm"), (("bun", "install"), "npm"), (("npx",), "npm"), (("bunx",), "npm"),
     (("pnpm", "dlx"), "npm"), (("yarn", "dlx"), "npm"),
+    (("uv", "tool", "install"), "pypi"), (("yarn", "global", "add"), "npm"), (("npm", "exec"), "npm"),
+    (("npm", "x"), "npm"), (("bun", "x"), "npm"),
 ]
-RUNNERS = {("uvx",), ("pipx", "run"), ("npx",), ("bunx",), ("pnpm", "dlx"), ("yarn", "dlx")}  # only the first name is a package
+INSTALLERS.sort(key=lambda item: -len(item[0]))
+RUNNERS = {("uvx",), ("pipx", "run"), ("npx",), ("bunx",), ("pnpm", "dlx"), ("yarn", "dlx"), ("npm", "exec"),
+           ("npm", "x"), ("bun", "x")}  # only the first name is a package
+RUNNER_PACKAGE_FLAGS = {"-p", "--package", "--from", "--with", "--spec"}  # npx -p pkg cmd: pkg is the package, cmd a program
+PROGRAM_FLAGS = RUNNER_PACKAGE_FLAGS - {"--with"}  # uvx --with extra black: black is still a package
 FLAGS_WITH_VALUE = {"-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-i", "--index-url",
-                    "--extra-index-url", "-t", "--target", "--prefix", "-p", "--package", "--registry", "--python"}
+                    "--extra-index-url", "-t", "--target", "--prefix", "-p", "--package", "--registry", "--python",
+                    "--trusted-host", "--only-binary", "--no-binary", "-f", "--find-links", "--cache-dir", "--src",
+                    "--root", "--platform", "--python-version", "--implementation", "--abi", "--progress-bar", "--log",
+                    "--proxy", "--retries", "--timeout", "--exists-action", "--cert", "--client-cert",
+                    "--upgrade-strategy", "-C", "--config-settings", "--index", "--group", "-G", "--optional",
+                    "--extra", "--filter", "--workspace", "--tag", "--loglevel", "--cwd", "--dir", "--directory",
+                    "--save-prefix", "--omit", "--include", "-X", "-W"}
+# Words that run the command after them: `sudo pip install x`, `env A=1 pip install x`, PowerShell's `& pip ...`
+WRAPPERS = {"sudo", "doas", "env", "nohup", "time", "command", "exec", "xargs", "nice", "&", "call", "start"}
+WRAPPER_VALUE = {"-u", "--user", "-g", "-n", "-I", "-L", "-P"}  # sudo -u root, nice -n 10, xargs -n 1 / -I {}
+# Shells that run a command given as a string: `bash -c "pip install x"`, `cmd /c ...`, `iex "..."`
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "cmd", "powershell", "pwsh", "iex", "invoke-expression"}
+SHELL_FLAGS = {"-c", "/c", "/k", "-command", "--command", "-commandwithargs"}
+SEPARATOR = set("();<>|&`$")
 
 
 def package_name(spec, ecosystem):
@@ -43,30 +62,81 @@ def package_name(spec, ecosystem):
     return re.split(r"[=<>!~@\[;]", spec, maxsplit=1)[0] or None
 
 
+def simple_commands(text, depth=0):
+    """Yield the words of every simple command in a shell line: split at ; && || | & ( ) $( ` and newlines,
+    with wrappers (sudo, env A=1, &) removed and `bash -c "..."` style strings opened up (3 levels at most)."""
+    # Windows paths: posix shlex would eat the backslashes in C:\Python\python.exe
+    text = re.sub(r"(?<=[\w.:])\\(?=[\w.])", "/", text).replace("`", " ; ")
+    for line in text.splitlines():
+        try:
+            if len(line) > 20000:
+                raise ValueError  # shlex builds tokens char by char: quadratic on a huge quoted string
+            lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+            lexer.whitespace_split = True
+            tokens = list(lexer)
+        except ValueError:  # unclosed quote: split roughly rather than see nothing
+            tokens = [t.strip("\"'{}") for t in re.split(r"\s+|(&&|\|\||[;|&()])", line) if t and t.strip("\"'{}")]
+        words = []
+        for token in tokens + [";"]:
+            if not set(token) <= SEPARATOR:
+                words.append(token)
+                continue
+            while words and (re.match(r"^\w+=", words[0]) or Path(words[0]).stem.lower() in WRAPPERS
+                             or (words[0].startswith("-") and words[0] not in SHELL_FLAGS)):
+                words = words[2:] if words[0] in WRAPPER_VALUE else words[1:]
+            first = Path(words[0]).stem.lower() if words else ""
+            if first in SHELLS and depth < 3:
+                flag = next((i for i, w in enumerate(words) if w.lower() in SHELL_FLAGS), 0 if first[0] == "i" else None)
+                if flag is not None:
+                    yield from simple_commands(" ".join(words[flag + 1:]), depth + 1)
+            elif words:
+                yield words
+            words = []
+
+
+def match(words, prefix):
+    """Index just past `prefix` in words, letting global options sit in between
+    (pip -q install, python -I -m pip install, py -3.12 -m pip). None if it doesn't match."""
+    if not words or Path(words[0]).stem.lower() != prefix[0]:
+        return None
+    i = 1
+    for part in prefix[1:]:
+        while i < len(words) and words[i].startswith("-") and words[i].lower() != part:
+            i += 2 if words[i] in FLAGS_WITH_VALUE else 1
+        if i >= len(words) or words[i].lower() != part:
+            return None
+        i += 1
+    return i
+
+
 def parse_install(command):
     """Return (name, ecosystem) for every package a shell command would install."""
     found = []
-    for part in re.split(r"&&|\|\||[;|\n]", command):
-        try:
-            words = shlex.split(part)
-        except ValueError:
-            words = part.split()
-        lowered = [Path(w).stem.lower() if i == 0 else w.lower() for i, w in enumerate(words)]
+    for words in simple_commands(command):
         for prefix, ecosystem in INSTALLERS:
-            if tuple(lowered[:len(prefix)]) != prefix:
+            start = match(words, prefix)
+            if start is None:
                 continue
-            skip_next = False
-            for word in words[len(prefix):]:
+            runner = prefix in RUNNERS
+            rest, skip_next, flagged, program = words[start:], False, [], False
+            for i, word in enumerate(rest):
+                flag, _, value = word.partition("=")
                 if skip_next:
                     skip_next = False
+                elif runner and flag in RUNNER_PACKAGE_FLAGS:
+                    flagged.append(value or (rest[i + 1] if i + 1 < len(rest) else ""))
+                    skip_next, program = not value, program or flag in PROGRAM_FLAGS
                 elif word in FLAGS_WITH_VALUE:
                     skip_next = True
                 elif not word.startswith("-"):
+                    if program:
+                        break  # npx -p pkg cmd: cmd is a program from pkg
                     name = package_name(word, ecosystem)
                     if name:
                         found.append((name, ecosystem))
-                    if prefix in RUNNERS:
+                    if runner:
                         break  # the rest are arguments to the tool, not packages
+            found += [(n, ecosystem) for n in map(lambda s: package_name(s, ecosystem), flagged) if n]
             break
     return found
 
@@ -89,6 +159,7 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
     try:
         event = json.loads(stdin.read().lstrip(chr(0xFEFF)))  # Windows shells may prepend a BOM
         command = event.get("tool_input", {}).get("command", "")
+        command = shlex.join(command) if isinstance(command, list) else command  # some harnesses send argv lists
         blocks = [f for f in packages.check_packages(sorted(set(parse_install(command)))) if f["severity"] == "BLOCK"]
     except Exception:
         pass
