@@ -54,6 +54,48 @@ class ParseInstall(unittest.TestCase):
         self.assertEqual(check.call_args[0][0], [("x9", "pypi")])
 
 
+class DependencyFiles(unittest.TestCase):
+    def test_which_files(self):
+        cases = {"pip install -r requirements.txt": ["requirements.txt"], "uv pip install -r a/dev.txt x": ["a/dev.txt"],
+                 "pip install --requirement=r.txt": ["r.txt"], "pip install -rr.txt": ["r.txt"],
+                 "npm install": ["package.json"], "npm i --save-dev": ["package.json"], "pnpm install -r": ["package.json"],
+                 "yarn install": ["package.json"], "npm install lodash": [], "npm run build": [], "pip install x": [],
+                 "npm install --prefix web": ["package.json"]}
+        for command, expected in cases.items():
+            self.assertEqual(gate.dependency_files(command), expected, command)
+
+    def git(self, folder, *args):
+        import subprocess
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=folder, capture_output=True)
+
+    def test_only_added_names_are_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            req, pkg = Path(tmp, "requirements.txt"), Path(tmp, "package.json")
+            req.write_text("requests\nour-private-lib\n", encoding="utf-8")
+            pkg.write_text(json.dumps({"dependencies": {"left-pad": "1"}}), encoding="utf-8")
+            self.assertEqual(gate.added_dependencies(req), [("our-private-lib", "pypi"), ("requests", "pypi")])  # no git
+            self.git(tmp, "init", "-q")
+            self.git(tmp, "add", ".")
+            self.git(tmp, "commit", "-qm", "init")
+            req.write_text(chr(0xFEFF) + "requests\nour-private-lib\nreqeusts-toolbeltz  # agent added\n", encoding="utf-8")
+            pkg.write_text(json.dumps({"dependencies": {"left-pad": "1"}, "devDependencies": {"x9": "1"}}), encoding="utf-8")
+            self.assertEqual(gate.added_dependencies(req), [("reqeusts-toolbeltz", "pypi")])
+            self.assertEqual(gate.added_dependencies(pkg), [("x9", "npm")])
+            req.write_text("--index-url https://pypi.corp/simple\nnew-internal\n", encoding="utf-8")
+            self.assertEqual(gate.added_dependencies(req), [])  # private index: a PyPI 404 proves nothing
+            self.assertEqual(gate.added_dependencies(Path(tmp, "missing.txt")), [])
+            pkg.write_text("{broken", encoding="utf-8")
+            self.assertEqual(gate.added_dependencies(pkg), [])
+
+    def test_hook_reads_the_file_in_cwd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "requirements.txt").write_text("x9\n", encoding="utf-8")
+            event = {"cwd": tmp, "tool_input": {"command": "pip install -r requirements.txt"}}
+            with mock.patch("ezco.packages.check_packages", return_value=[]) as check:
+                gate.agent_hook(io.StringIO(json.dumps(event)))
+            self.assertEqual(check.call_args[0][0], [("x9", "pypi")])
+
+
 class SkipsHooks(unittest.TestCase):
     def test_no_verify_is_seen(self):
         q = chr(34)

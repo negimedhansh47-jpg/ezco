@@ -8,6 +8,7 @@ It also denies `git commit --no-verify`, which would skip the commit hook."""
 import json
 import re
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,7 +25,7 @@ INSTALLERS = [
     (("bun", "add"), "npm"), (("bun", "install"), "npm"), (("npx",), "npm"), (("bunx",), "npm"),
     (("pnpm", "dlx"), "npm"), (("yarn", "dlx"), "npm"),
     (("uv", "tool", "install"), "pypi"), (("yarn", "global", "add"), "npm"), (("npm", "exec"), "npm"),
-    (("npm", "x"), "npm"), (("bun", "x"), "npm"),
+    (("npm", "x"), "npm"), (("bun", "x"), "npm"), (("yarn", "install"), "npm"),
 ]
 INSTALLERS.sort(key=lambda item: -len(item[0]))
 RUNNERS = {("uvx",), ("pipx", "run"), ("npx",), ("bunx",), ("pnpm", "dlx"), ("yarn", "dlx"), ("npm", "exec"),
@@ -176,6 +177,62 @@ def parse_install(command):
     return found
 
 
+def dependency_files(command):
+    """Files an install reads its packages from: `pip install -r X` reads X, a bare `npm install` package.json."""
+    files = []
+    for words in simple_commands(command):
+        for prefix, ecosystem in INSTALLERS:
+            start = match(words, prefix)
+            if start is None:
+                continue
+            rest, names, skip = words[start:], [], False
+            for i, word in enumerate(rest):
+                if ecosystem != "pypi":
+                    pass  # pnpm -r means recursive, not a file
+                elif word in ("-r", "--requirement") and i + 1 < len(rest):
+                    files.append(rest[i + 1])
+                elif word.startswith("--requirement="):
+                    files.append(word.partition("=")[2])
+                elif word.startswith("-r") and len(word) > 2 and not word.startswith("--"):
+                    files.append(word[2:])  # pip -rreqs.txt
+                if skip:
+                    skip = False
+                elif word in FLAGS_WITH_VALUE:
+                    skip = True
+                elif not word.startswith("-"):
+                    names.append(word)
+            if ecosystem == "npm" and prefix[-1] in ("install", "i") and not names:
+                files.append("package.json")
+            break
+    return files
+
+
+def added_dependencies(path):
+    """(name, ecosystem) a dependency file lists that its last committed version didn't: what the agent just
+    added, like the commit hook's added lines. A file git doesn't know yet counts as all new."""
+    npm = path.name == "package.json"
+
+    def names(text):
+        try:
+            found = packages.parse_package_json(text) if npm else packages.parse_requirements(text)
+        except (ValueError, AttributeError, TypeError):  # broken file: npm/pip will complain themselves
+            return set()
+        return {(n, "npm" if npm else "pypi") for n in found}
+
+    try:
+        text = mcp_check.decode(path.read_bytes()).lstrip(chr(0xFEFF))
+    except OSError:
+        return []
+    if not npm and re.search(r"^\s*(-i|--index-url|--extra-index-url)\b", text, re.M):
+        return []  # packages may come from a private index, where a PyPI 404 proves nothing
+    try:
+        old = subprocess.run(["git", "show", "HEAD:./" + path.name], cwd=path.parent, capture_output=True)
+        before = names(mcp_check.decode(old.stdout).lstrip(chr(0xFEFF))) if old.returncode == 0 else set()
+    except OSError:  # no git
+        before = set()
+    return sorted(names(text) - before)
+
+
 # git commit options that take the next word as their value (so `-m "-n x"` is a message, not -n)
 COMMIT_VALUE_LONG = {"--message", "--file", "--author", "--date", "--reuse-message", "--reedit-message", "--fixup",
                      "--squash", "--template", "--cleanup", "--trailer", "--pathspec-from-file"}
@@ -238,7 +295,10 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
         command = shlex.join(command) if isinstance(command, list) else command  # some harnesses send argv lists
         if skips_hooks(command):
             lines.append(NO_VERIFY)
-        blocks = [f for f in packages.check_packages(sorted(set(parse_install(command)))) if f["severity"] == "BLOCK"]
+        wanted = set(parse_install(command))
+        for name in dependency_files(command):  # relative to the agent's folder (Claude Code sends cwd)
+            wanted.update(added_dependencies(Path(event.get("cwd") or ".") / name))
+        blocks = [f for f in packages.check_packages(sorted(wanted)) if f["severity"] == "BLOCK"]
         if blocks:
             lines += [f"ezco blocked this install: {f['where']}: {f['reason']}" for f in blocks]
             lines.append("Do not install it. Use the real package name (check pypi.org / npmjs.com), "

@@ -39,6 +39,8 @@ If `ezco` isn't found (or Windows blocks `ezco.exe`), use `python -m ezco` inste
 
 **From 0.2.1 (not released yet):** the gate also denies an agent's `git commit --no-verify` (or `-n`, also inside `-anm`), which would skip the commit hook. The agent is told to fix what the hook found or ask you; if you want the hook skipped, run that commit yourself. It stops the one-flag escape, not a determined agent: `git -c core.hooksPath=...`, deleting the hook, a git alias or a script that commits are not caught. Multi-line commands are now read as the shell reads them: a heredoc or here-string commit message is one argument (the usual Claude Code commit shape), and a `\` or `` ` `` line continuation no longer hides a package on the next line (that hid installs in 0.2.0 too). Tested by piping hook JSON to the gate, **not yet live** inside Claude Code.
 
+**Also from 0.2.1:** `pip install -r file` (and `uv pip install -r`) reads that file, and a bare `npm install` / `pnpm install` / `yarn install` / `bun install` reads `package.json`. Only names the file adds compared with its last commit are checked (a file git doesn't know yet counts as all new), so the packages your project already had, private ones too, aren't looked up again. A requirements file with `--index-url` or `--extra-index-url` is skipped, because its packages may come from a private index. Paths are read from the agent's folder (`cwd` in the hook input; Claude Code documents it, Codex and Gemini CLI are unverified). Not read: `npm ci` (lockfile), `uv sync`, `poetry install`, `-r` files inside `-r` files, and a `cd other && npm install` (the gate reads the agent's folder, not `other`).
+
 ## Which agents are covered
 
 | | Claude Code | Codex CLI | Gemini CLI | Cursor | Any other agent |
