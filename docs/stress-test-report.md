@@ -83,8 +83,8 @@ Probe: 39 evasive ways to write an install, plus 20 ordinary commands with unusu
 - The 2 files left are security guides that quote "ignore previous instructions" as an example. This is the same known limit as corpus case b04.
 
 **Score:**
-- Clone corpus **39/47 → 44/47**.
-- Harness corpus **36/44 → 44/44**.
+- Clone corpus **39/47 -> 44/47**.
+- Harness corpus **36/44 -> 44/44**.
 - The 3 clone misses are the known ones from earlier tests: b04 is that security note; m02 and m17 are reworded injections with no trigger phrase, which is `--deep`'s job.
 
 ### Door 3: commit hook, secrets and CLI (commit b394729)
@@ -102,7 +102,7 @@ Probe: 18 secret forms built at run time (`tests/test_stress3.py`).
 Each new kind has revoke steps. The revoke URLs were checked: each returned HTTP 200 or redirected to a login page. GitLab's settings page returned 403 to a script, so its docs page is used instead.
 
 **Other bugs found and fixed:**
-- **U1:** `ezco scan` skipped a whole `.env` holding a key if one byte was not UTF-8 (for example a cp1252 `é` in a comment). It said `all clear`. Re-checked against the old code with a real `.env`: before, all clear; after, BLOCK. Binary files are now detected by a NUL byte, the same test git uses.
+- **U1:** `ezco scan` skipped a whole `.env` holding a key if one byte was not UTF-8 (for example a cp1252 e-acute in a comment). It said `all clear`. Re-checked against the old code with a real `.env`: before, all clear; after, BLOCK. Binary files are now detected by a NUL byte, the same test git uses.
 - **U2:** `ezco scan` on a path that doesn't exist said `all clear`. It now exits 2 with `no such file or folder`.
 - **U3:** `--deep` with a bad key said only `HTTPError`. It now says `GROQ_API_KEY was rejected (401)`; a 429 is reported as a rate limit.
 - **U4:** added `ezco --version`.
