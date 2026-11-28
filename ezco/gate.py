@@ -367,7 +367,8 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
 
 
 def hook_command(harness="claude"):
-    # Forward slashes work in sh, bash, PowerShell and cmd.exe /C (what Codex uses on Windows; tested, quoted
+    # Forward slashes work in sh, bash, PowerShell and cmd.exe /C (what Codex uses on Windows, inferred from its
+    # source, not live-tested; cmd tested here, quoted
     # spaced path too). Quotes only when needed: PowerShell can't run a quoted path without `&`, and `&` would
     # break bash, which Claude Code may use on Windows.
     python = sys.executable.replace("\\", "/")
