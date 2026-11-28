@@ -12,7 +12,7 @@ A security guard for commits written by AI coding agents. It runs before every `
 ## Install
 
 ```
-pip install git+https://github.com/negimedhansh47-jpg/ezco
+pip install ezco
 cd your-project
 ezco install
 ```

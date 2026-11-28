@@ -35,6 +35,7 @@ Plain Python 3.11+, standard library only, zero dependencies. Package checks use
 - 0 false alarms on 271 real agent files (awesome-cursorrules, openai/codex, anthropics/claude-code, langfuse).
 - Install gate: 40 of 40 commands correct. Live-tested inside Claude Code on Windows.
 - 98 automated tests, green on 9 CI jobs.
+- Published on PyPI: `pip install ezco`.
 
 Test sets were written by a separate AI agent that hadn't seen the code.
 
@@ -44,7 +45,6 @@ Agent harnesses are a new attack surface, and each one has its own hook format. 
 
 ## What's next
 
-- Publish to PyPI.
 - Live tests of the gate in Codex and Gemini CLI.
 - A Cursor gate, once Cursor documents what "allow" does.
 
