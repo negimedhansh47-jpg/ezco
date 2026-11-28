@@ -193,6 +193,15 @@ class InstallAgent(unittest.TestCase):
             gate.uninstall_agent(gemini, "gemini")
             self.assertEqual(json.loads(gemini.read_text(encoding="utf-8")), {"theme": "dark"})
 
+    def test_spaced_python_path(self):
+        # Gemini CLI runs hooks in PowerShell on Windows, which runs a quoted path only after `&`
+        spaced = "C:" + chr(92) + "Program Files" + chr(92) + "py" + chr(92) + "python.exe"
+        with mock.patch("sys.executable", spaced), mock.patch("sys.platform", "win32"):
+            self.assertTrue(gate.hook_command("gemini").startswith("& " + chr(34) + "C:/Program Files/"))
+            self.assertTrue(gate.hook_command("claude").startswith(chr(34)))  # Claude Code may use bash: no &
+        with mock.patch("sys.executable", "/usr/bin/python3"), mock.patch("sys.platform", "linux"):
+            self.assertEqual(gate.hook_command("gemini"), "/usr/bin/python3 -m ezco agent-hook --for gemini")
+
     def test_uninstall_removes_only_our_entry(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "settings.json"

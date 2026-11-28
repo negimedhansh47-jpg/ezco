@@ -23,11 +23,11 @@ Read from each tool's official docs. "Unverified" = the docs don't say, so ezco 
 - Command at `tool_input.command`. Deny: exit 2 + stderr, or `hookSpecificOutput.permissionDecision: "deny"`. "Exit `0` with no output is treated as success."
 - MCP: `[mcp_servers.<name>]` with `command`/`args` or `url`.
 - Instruction files: `AGENTS.override.md`, then `AGENTS.md`, then `project_doc_fallback_filenames`.
-- **Unverified:** which shell runs hooks on Windows.
+- Windows shell (from source, 2026-11-28): `cmd.exe /C "<command>"` via COMSPEC (codex-rs/hooks/src/engine/command_runner.rs). `commandWindows` replaces the whole command on Windows (discovery.rs).
 
 ## Gemini CLI — https://geminicli.com/docs/hooks/reference/, /docs/hooks/writing-hooks, /docs/cli/settings/, /docs/tools/mcp-server/
 - `.gemini/settings.json` holds `mcpServers` and `hooks` (`hooks.<Event>[{matcher, hooks:[{type:"command", command}]}]`).
 - Before a tool: `BeforeTool`, shell tool name `run_shell_command`. Stdin has `tool_name` and `tool_input`.
 - Deny: exit 0 + `{"decision": "deny", "reason": "..."}`, or exit 2 + stderr. The docs' examples print `{}` to allow.
 - Instruction file: `GEMINI.md` (configurable with `context.fileName`).
-- **Unverified in the docs:** the key holding the shell command inside `tool_input` (tested live instead: see README), and the Windows shell.
+- **Unverified in the docs:** the key holding the shell command inside `tool_input` (tested live instead: see README). Windows shell (from source, 2026-11-28): PowerShell, `-NoProfile -NonInteractive -Command`, pwsh.exe if installed, else powershell.exe, never cmd (packages/core/src/utils/shell-utils.ts, hooks/hookRunner.ts).

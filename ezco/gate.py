@@ -320,11 +320,13 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
 
 
 def hook_command(harness="claude"):
-    # Forward slashes work in sh, bash and PowerShell; quotes only when needed, because PowerShell can't run a
-    # quoted path without `&`. cmd.exe can't run C:/... at all (it reads /Users as a switch): no supported
-    # harness is documented to use cmd, so that stays a known limit.
+    # Forward slashes work in sh, bash, PowerShell and cmd.exe /C (what Codex uses on Windows; tested, quoted
+    # spaced path too). Quotes only when needed: PowerShell can't run a quoted path without `&`, and `&` would
+    # break bash, which Claude Code may use on Windows.
     python = sys.executable.replace("\\", "/")
     python = python if " " not in python else chr(34) + python + chr(34)
+    if harness == "gemini" and python[0] == chr(34) and sys.platform == "win32":
+        python = "& " + python  # Gemini CLI always runs hooks in PowerShell on Windows (core/src/utils/shell-utils.ts)
     return f"{python} -m ezco agent-hook" + ("" if harness == "claude" else f" --for {harness}")
 
 
