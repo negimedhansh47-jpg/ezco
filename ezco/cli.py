@@ -131,7 +131,7 @@ def print_report(findings, notes, in_hook):
     if blocks and in_hook:
         print("Commit blocked. Fix the BLOCK items above, or if one is a false alarm:\n"
               "  - add '# ezco:ignore' to that line, or add the path to .ezcoignore\n"
-              "  - skip the check once: git commit --no-verify")
+              "  - skip the check once (a person, not an AI agent): git commit --no-verify")
 
 
 def version():

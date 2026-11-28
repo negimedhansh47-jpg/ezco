@@ -142,7 +142,7 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 
 **Now (0.2.0, Nov 28, 2026):** 127 automated tests. Clone corpus 44 of 47, harness corpus 44 of 44, install-gate corpus 98 of 98. The corpora grew during stress test 3: the added cases (`s3_*`) were written by the session that fixed them, not by an independent agent. The original 70 repo cases score 67 of 70. On 500 real agent files from 7 public repos, 2 were quarantined, both security guides quoting "ignore previous instructions" as an example. Full report: [docs/stress-test-report.md](docs/stress-test-report.md).
 
-**0.2.1 (unreleased):** 131 tests. Install-gate corpus 106 of 106 (8 cases for `--no-verify`, heredoc messages and line continuations, added by the session that built the rule). Clone and harness corpora unchanged.
+**0.2.1 (unreleased):** 136 tests. Install-gate corpus 106 of 106 (8 cases for `--no-verify`, heredoc messages and line continuations, added by the session that built the rule). Clone and harness corpora unchanged.
 
 **Earlier results (Nov 27, 0.1.0):**
 

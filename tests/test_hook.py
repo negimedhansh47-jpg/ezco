@@ -81,6 +81,7 @@ class HookTests(unittest.TestCase):
                                 capture_output=True, encoding="utf-8", errors="replace")
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Commit blocked", result.stdout + result.stderr)
+        self.assertIn("not an AI agent", result.stdout + result.stderr)  # the gate denies an agent's --no-verify
 
     def test_install_refuses_to_overwrite_someone_elses_hook(self):
         hook_file = Path(self.repo, ".git", "hooks", "pre-commit")
