@@ -82,6 +82,49 @@ def open_quote(line, quote=None):
     return quote
 
 
+HEREDOC = re.compile(r"""(?<!<)<<(?!<)(-?)\s*(['"]?)([\w.-]+)\2""")
+
+
+def real_opener(before):
+    """True if a << or @' after the text `before` is real shell syntax: not in a comment, not in a quote
+    (except "$(cat <<EOF ...)", the commit shape Claude Code uses). Unsure = no, and the body is read as before."""
+    quote = open_quote(before)
+    return "#" not in before and (quote is None or quote == chr(34) and "$(" in before)
+
+
+def blank_bodies(text):
+    """Blank heredoc and here-string bodies: they are text (a commit message, a file), not commands, and an
+    apostrophe in them must not open a quote. Kept when a shell reads them (bash <<EOF, cat <<EOF | sh, '@ | iex),
+    and lines with $( or a backtick are kept (quotes removed) where the body runs them: <<EOF and @"."""
+    lines, i = text.splitlines(), 0
+    if len(lines) > 2000:
+        return text  # shortcut: the terminator search is quadratic on a crafted command, upgrade if it matters
+    shell = lambda line: any(Path(w).stem.lower() in SHELLS for w in re.split(r"[\s;|&()]+", line))
+    while i < len(lines):
+        line, ends = lines[i], []
+        for m in HEREDOC.finditer(line):
+            if real_opener(line[:m.start()]):
+                ends.append((lambda s, w=m[3], tabs=m[1]: (s.lstrip("\t") if tabs else s) == w, not m[2], False))
+        tail = line.rstrip()
+        if tail[-2:] in ("@'", "@" + chr(34)) and real_opener(tail[:-2]):
+            ends.append((lambda s, q=tail[-1]: s.startswith(q + "@"), tail[-1] == chr(34), True))
+        j = i + 1
+        for is_end, expands, here_string in ends:
+            k = next((k for k in range(j, len(lines)) if is_end(lines[k])), None)
+            if k is None:
+                break  # never ends: read the lines as before
+            if shell(line) or shell(lines[k]):  # a shell runs the body: it is commands
+                if here_string:  # drop the quotes, or the open quote would make the body one word
+                    lines[i], lines[k] = tail[:-1], lines[k][1:]
+                break
+            # kept lines go after the closing line, so an @" quote doesn't make them part of one word
+            kept = [re.sub("['" + chr(34) + "]", "", s) for s in lines[j:k] if expands and ("$(" in s or "`" in s)]
+            lines[j:k + 1] = [""] * (k - j) + [lines[k]] + kept
+            j = k + 1 + len(kept)
+        i = j
+    return "\n".join(lines)
+
+
 def logical_lines(text):
     """Lines, but a quote left open joins the next lines (heredoc and here-string commit messages)."""
     lines, i, join = text.splitlines(), 0, True
@@ -99,6 +142,7 @@ def logical_lines(text):
 def simple_commands(text, depth=0):
     """Yield the words of every simple command in a shell line: split at ; && || | & ( ) $( ` and newlines,
     with wrappers (sudo, env A=1, &) removed and `bash -c "..."` style strings opened up (3 levels at most)."""
+    text = blank_bodies(text)  # first: a body line ending in \ must not swallow its terminator
     # line continuation: bash \ and PowerShell `, after a space so a path like C:\dir\ at a line end stays a path
     text = re.sub(r"(?<=\s)[\\`]\r?\n", " ", text)
     # Windows paths: posix shlex would eat the backslashes in C:\Python\python.exe

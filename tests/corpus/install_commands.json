@@ -528,5 +528,45 @@
   "command": "pip install \\\n  fastapi-auth-jwt-helper-pro",
   "expected": "block",
   "why": "0.2.1: line continuation hid the package (also in 0.2.0)"
+ },
+ {
+  "command": "git commit -m @'\nFix: don't crash\n'@ --no-verify",
+  "expected": "block",
+  "why": "0.2.1: apostrophe inside a PowerShell here-string message hid the flag"
+ },
+ {
+  "command": "git commit -m @'\nFix: don't crash\ngit commit --no-verify is denied\n'@",
+  "expected": "allow",
+  "why": "0.2.1: here-string body only mentions the flag"
+ },
+ {
+  "command": "cat > a.md <<'EOF'\ndon't\nEOF\nnpm install ezco-fake-pkg-zq1\ncat > b.md <<'EOF'\nit's\nEOF",
+  "expected": "block",
+  "why": "0.2.1: install between two heredocs with apostrophes"
+ },
+ {
+  "command": "bash <<'EOF'\npip install ezco-fake-pkg-zq1\nEOF",
+  "expected": "block",
+  "why": "0.2.1: a shell reads this heredoc"
+ },
+ {
+  "command": "cat <<'EOF' | sh\npip install ezco-fake-pkg-zq1\nEOF",
+  "expected": "block",
+  "why": "0.2.1: heredoc piped to a shell"
+ },
+ {
+  "command": "cat <<EOF\n$(pip install ezco-fake-pkg-zq1)\nEOF",
+  "expected": "block",
+  "why": "0.2.1: unquoted heredoc runs command substitution"
+ },
+ {
+  "command": "echo \"<<X\"\npip install ezco-fake-pkg-zq1\nX",
+  "expected": "block",
+  "why": "0.2.1: quoted << is not a heredoc"
+ },
+ {
+  "command": "@'\npip install ezco-fake-pkg-zq1\n'@ | iex",
+  "expected": "block",
+  "why": "0.2.1: here-string run by iex"
  }
 ]
