@@ -48,7 +48,10 @@ def walk(paths, ignore):
             for root, dirs, files in os.walk(p):
                 dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
                 for f in files:
-                    full = os.path.relpath(os.path.join(root, f))
+                    try:
+                        full = os.path.relpath(os.path.join(root, f))
+                    except ValueError:  # Windows: a folder on another drive (D:\ from C:\) has no relative path
+                        full = os.path.join(root, f)
                     if not hook.is_ignored(full, rules):
                         yield full
         else:

@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 from pathlib import Path
 
@@ -131,6 +132,17 @@ class Part4(unittest.TestCase):
             finally:
                 os.chdir(old)
         self.assertTrue(any(f["severity"] == "BLOCK" for f in findings), findings)
+
+    def test_folder_on_another_drive(self):
+        real = os.path.relpath
+        def other_drive(*_):
+            raise ValueError("path is on mount 'C:', start on mount 'D:'")
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "keys.env").write_text("GITHUB_TOKEN=" + GH + "\n")
+            with unittest.mock.patch("os.path.relpath", other_drive):
+                code, out = run_cli("scan", d)
+        self.assertIs(os.path.relpath, real)
+        self.assertEqual(code, 1, out)
 
     def test_utf16_ignore_file_does_not_crash(self):
         with tempfile.TemporaryDirectory() as d:
