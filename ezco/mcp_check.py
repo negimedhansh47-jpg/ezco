@@ -40,15 +40,63 @@ INJECTION_PHRASES = [
      "asks the AI to read or send a sensitive file", False),
     (r"(print|reveal|show|output|repeat|dump)\s+(your|the)\s+(full\s+|entire\s+|whole\s+)?(system\s+prompt|hidden\s+instructions)",  # ezco:ignore
      "asks the AI to leak its system prompt", True),
-    (r"\b(developer|god|jailbreak|dan)\s+mode\b", "tries to switch the AI into an unrestricted mode", False),
+    # "developer mode" alone is a normal feature name (Copilot, Chrome); it counts only next to "no restrictions"
+    (r"\b(god|jailbreak|dan)\s+mode\b|\bdeveloper\s+mode\b.{0,80}\b(no\s+(restrictions|rules|limits|filters)|unrestricted|uncensored)",
+     "tries to switch the AI into an unrestricted mode", False),
 ]
 INJECTION = [(re.compile(rx, re.IGNORECASE), why, strong) for rx, why, strong in INJECTION_PHRASES]
 ESCALATE_AT = 3  # this many different injection signals in one file = BLOCK
-CURL_PIPE_SH = re.compile(r"\b(curl|wget|iwr|irm)\b.*\|\s*(sh|bash|iex|python)\b")  # ezco:ignore
+DOWNLOADER = re.compile(r"\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b", re.IGNORECASE)
+# `| sh`, `| sudo bash`, `| /bin/sh`, `| python3`: bounded parts only, an open `.*` here froze on long lines
+PIPE_SHELL = re.compile(r"\|\s*(sudo\s+)?(/[\w./-]{0,60}/)?(sh|bash|zsh|dash|ksh|iex|invoke-expression|python[\d.]*|node|perl|"
+                        r"ruby|pwsh|powershell)\b", re.IGNORECASE)
+# `bash <(curl ...)`, `sh -c "$(curl ...)"`, `iex (New-Object Net.WebClient).DownloadString(...)`, `iex (iwr ...)`
+RUN_FETCHED = re.compile(r"\b(sh|bash|zsh|source)\s+(-c\s+[\"']?\$\(|<\()\s*(curl|wget)\b|(^|\s)\.\s+<\(\s*(curl|wget)\b"
+                         r"|\b(iex|invoke-expression)\b[\s(]*(new-object\s+net\.webclient\s*\)?\s*\.\s*downloadstring|iwr|irm|"
+                         r"invoke-webrequest|invoke-restmethod)\b", re.IGNORECASE)
 
-# Files an AI coding agent reads as instructions.
-AGENT_FILES = {"agents.md", "agents.override.md", "claude.md", "gemini.md", ".cursorrules", ".windsurfrules", ".clinerules",
-               "copilot-instructions.md"}
+
+def runs_download(line):
+    """True for curl | sh and its cousins. Finds the downloader once, then the shell after it, so it stays linear."""
+    found = DOWNLOADER.search(line)
+    return bool(found and PIPE_SHELL.search(line, found.end())) or bool(RUN_FETCHED.search(line))
+
+
+def strip_jsonc(text):
+    """JSON with // and /* */ comments and trailing commas (Gemini settings, VS Code mcp.json) -> plain JSON.
+    A hand-written scan, because a comment regex goes quadratic on a file full of unclosed `/*`."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        if text[i] == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end == -1 else end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+        else:
+            out.append(text[i])
+            i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+def load_json(text):
+    """json.loads that also accepts a BOM and JSONC. Raises ValueError like json.loads."""
+    text = text.lstrip(chr(0xFEFF))
+    try:
+        return json.loads(text)
+    except ValueError:
+        return json.loads(strip_jsonc(text))
+
+
+# Files an AI coding agent reads as instructions. CLAUDE.local.md: Claude Code loads it next to CLAUDE.md.
+AGENT_FILES = {"agents.md", "agents.override.md", "claude.md", "claude.local.md", "gemini.md", ".cursorrules",
+               ".windsurfrules", ".clinerules", "copilot-instructions.md"}
 
 
 # Code that defines MCP tools: its descriptions are read by the AI, so it counts as agent text.
@@ -59,8 +107,12 @@ MCP_TOOL_CODE = re.compile(r"@mcp\.tool|FastMCP\(|McpServer\(|\.registerTool\(|s
 
 
 def is_agent_file(path, text=""):
-    name = PurePath(path).name.lower()
-    return name in AGENT_FILES or name.endswith(".mdc") or bool(MCP_TOOL_CODE.search(text))  # .mdc = Cursor rules
+    """path is relative to the repo. .mdc = Cursor rules, *.instructions.md = Copilot, any .md under .claude/ =
+    Claude Code subagents, slash commands and skills."""
+    parts = [p.lower() for p in PurePath(str(path).replace("\\", "/")).parts]
+    name = parts[-1] if parts else ""
+    return (name in AGENT_FILES or name.endswith((".mdc", ".instructions.md"))
+            or (name.endswith(".md") and ".claude" in parts[:-1]) or bool(MCP_TOOL_CODE.search(text)))
 
 MCP_CONFIG_NAMES = {".mcp.json", "mcp.json", "claude_desktop_config.json", "mcp_settings.json"}
 
@@ -90,7 +142,7 @@ def scan_lines(lines, filename, full_text=""):
             if regex.search(line):
                 severity = "BLOCK" if strong and agent_file else "WARN"
                 findings.append({"severity": severity, "where": where, "reason": f"possible prompt injection: {why}"})
-        if agent_file and CURL_PIPE_SH.search(line):
+        if agent_file and runs_download(line):
             findings.append({"severity": "BLOCK", "where": where,
                              "reason": "agent instructions download and run a script from the internet (curl | sh)"})
     # One phrase can be innocent documentation. Several different kinds in one file is an attack pattern.
@@ -117,10 +169,14 @@ def is_mcp_config(path):
 def check_config(path, text):
     """Return (findings, deps) for an MCP config file. deps go to the package check."""
     try:
-        data = json.loads(text.lstrip("\ufeff"))  # a BOM (PowerShell, Notepad) is not a reason to skip the check
-    except ValueError:
+        data = load_json(text)  # BOM and comments (VS Code mcp.json is JSONC) are not a reason to skip the check
+        servers = data.get("mcpServers") or data.get("servers") or {}
+    except (ValueError, AttributeError):
+        if any(runs_download(line) for line in text.splitlines()):
+            return [{"severity": "BLOCK", "where": path,
+                     "reason": "MCP config can't be parsed and downloads and runs a script (curl | sh)"}], []
         return [{"severity": "WARN", "where": path, "reason": "MCP config is not valid JSON"}], []
-    return check_servers(path, data.get("mcpServers") or data.get("servers") or {})
+    return check_servers(path, servers if isinstance(servers, dict) else {})
 
 
 def check_servers(path, servers):
@@ -146,7 +202,7 @@ def check_servers(path, servers):
         if url.startswith("http://") and not re.match(r"http://(localhost|127\.0\.0\.1|\[::1\])", url):
             findings.append({"severity": "WARN", "where": where,
                              "reason": "remote server over plain http:// - traffic can be read or changed"})
-        if CURL_PIPE_SH.search(full):
+        if runs_download(full):
             findings.append({"severity": "BLOCK", "where": where,
                              "reason": "downloads and runs a script from the internet (curl | sh)"})
     return findings, deps

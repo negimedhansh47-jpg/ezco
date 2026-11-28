@@ -29,7 +29,7 @@ GENERIC = re.compile(r"(?:(?<=[_-])|\b)" + KEYWORD + r"""["']?\s*[:=]\s*["']([^"
 # `API_KEY=abc123` without quotes: only in config files, where code like `token = get()` can't appear.
 UNQUOTED = re.compile(r"^\s*(?:export\s+)?[\w-]*?" + KEYWORD + r"\s*[:=]\s*([^\s\"'#]{8,})\s*$", re.IGNORECASE)
 CONFIG_FILE = re.compile(r"(^|[\\/])\.env[^\\/]*$|\.(ya?ml|ini|cfg|conf|properties)$", re.IGNORECASE)
-PLACEHOLDER = re.compile(r"(?i)your|example|xxxx|changeme|dummy|placeholder|redacted|fake|test|sample|\*\*\*|^\$|^<|^\{")
+PLACEHOLDER = re.compile(r"(?i)your|example|xxxx|changeme|dummy|placeholder|redacted|fake|test|sample|abc123|123456|\*\*\*|^\$|^<|^\{")
 
 # postgres://user:PASSWORD@host - the most common real leak. Local dev databases are skipped.
 # Every part has a length cap: an open-ended `*` here re-scanned whole lines and froze on minified files.
