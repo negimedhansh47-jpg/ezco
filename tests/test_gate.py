@@ -164,6 +164,17 @@ class AgentHook(unittest.TestCase):
         code, out = self.run_hook("pip install reqeusts", self.BLOCK, "gemini")
         self.assertEqual(json.loads(out)["decision"], "deny")
 
+    def test_gate_gives_up_sooner_than_the_commit_check(self):
+        import urllib.error
+        with mock.patch.object(gate.packages, "TIMEOUT", 10), \
+                mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("down")) as urlopen:
+            with self.assertRaises(urllib.error.URLError):
+                gate.packages.fetch_json("https://pypi.org/pypi/x9/json")  # commit hook and scan path
+            self.assertEqual(urlopen.call_args.kwargs["timeout"], 10)
+            with mock.patch("sys.stdout", new=io.StringIO()):
+                gate.agent_hook(io.StringIO(json.dumps({"tool_input": {"command": "pip install x9-not-real"}})))
+            self.assertEqual(urlopen.call_args.kwargs["timeout"], gate.GATE_TIMEOUT)
+
     def test_no_verify_commit_denied(self):
         for harness in ("claude", "codex"):
             code, out = self.run_hook("git commit --no-verify -m wip", [], harness)

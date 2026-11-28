@@ -323,12 +323,15 @@ HARNESSES = {
     "gemini": (Path(".gemini") / "settings.json", "BeforeTool", "run_shell_command"),
 }
 MARK = "ezco agent-hook"
+# The agent waits on every command, so give up sooner on a hanging registry (30 names: 20 s, not 40 s). Real
+# lookups here never came near it: 0 of 36 failed even at 3 s. A timeout means "could not check", so: allow.
+GATE_TIMEOUT = 5
 
 
 def agent_hook(stdin=sys.stdin, harness="claude"):
     """Pre-shell-command hook. Answers with JSON on stdout and exit 0, the deny format every supported harness
     documents, so it works whichever shell runs it (exit codes get changed by PowerShell). Never blocks on its own errors."""
-    lines = []
+    lines, packages.TIMEOUT = [], GATE_TIMEOUT  # one hook call per process, so this changes nothing else
     try:
         # Bytes, not text: stdin's text mode uses the locale codepage (cp1252), which turned the BOM Windows
         # PowerShell adds into junk, so the JSON failed to parse and 0.1.0 allowed every install.

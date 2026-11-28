@@ -94,11 +94,14 @@ def parse_package_json(text):
 
 # ---------- talking to the registries ----------
 
+TIMEOUT = 10  # seconds per socket wait (connect, each read); the agent gate lowers it, see gate.GATE_TIMEOUT
+
+
 def fetch_json(url):
     """Return the parsed JSON, or None if the server says 404 (not found)."""
     request = urllib.request.Request(url, headers={"User-Agent": "ezco"})
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             return json.load(response)
     except urllib.error.HTTPError as error:
         if error.code == 404:
