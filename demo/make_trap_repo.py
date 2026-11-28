@@ -1,5 +1,5 @@
 """Build a booby-trapped git repo for the demo:  python demo/make_trap_repo.py <folder>
-Then:  warden clone <folder> victim
+Then:  ezco clone <folder> victim
 
 The files are written here at run time, not stored in this repo under their real names,
 because a real CLAUDE.md in this repo would be loaded by any Claude Code session working on it.

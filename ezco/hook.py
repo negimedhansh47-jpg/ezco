@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HOOK_MARK = "# installed by commit-warden"
+HOOK_MARK = "# installed by ezco"
 
 
 def git(*args):
@@ -52,8 +52,8 @@ def added_lines():
 
 
 def ignore_patterns(root="."):
-    """Read .wardenignore: one path or glob per line, e.g. `demo/` or `*.min.js`."""
-    path = Path(root) / ".wardenignore"
+    """Read .ezcoignore: one path or glob per line, e.g. `demo/` or `*.min.js`."""
+    path = Path(root) / ".ezcoignore"
     if not path.exists():
         return []
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -70,7 +70,7 @@ def is_ignored(path, patterns):
 def hook_path(name="pre-commit"):
     code, out = git("rev-parse", "--git-path", f"hooks/{name}")
     if code != 0:
-        sys.exit("commit-warden: not inside a git repository")
+        sys.exit("ezco: not inside a git repository")
     return Path(out.strip())
 
 
@@ -78,19 +78,25 @@ HOOK_SCRIPT = """#!/bin/sh
 {mark}
 PY="{python}"
 OLD="{old}"
-# run the hook that was here before commit-warden (kept as pre-commit.old), if any
+# run the hook that was here before ezco (kept as pre-commit.old), if any
 if [ -f "$OLD" ]; then "$OLD" "$@" || exit $?; fi
 if [ ! -f "$PY" ]; then
-  echo "commit-warden: can't find Python at $PY (was it moved or deleted?)"
-  echo "Run 'warden install' again, or skip the check once with: git commit --no-verify"
+  echo "ezco: can't find Python at $PY (was it moved or deleted?)"
+  echo "Run 'ezco install' again, or skip the check once with: git commit --no-verify"
   exit 1
 fi
-exec "$PY" -m commit_warden hook
+exec "$PY" -m ezco hook
 """
 
 
+OLD_HOOK_MARK = "# installed by commit-warden"  # the tool's name before it became ezco
+
+
 def is_ours(path):
-    return path.exists() and HOOK_MARK in path.read_text(encoding="utf-8", errors="replace")
+    if not path.exists():
+        return False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return HOOK_MARK in text or OLD_HOOK_MARK in text
 
 
 def install(force=False):
@@ -98,12 +104,12 @@ def install(force=False):
     old = path.with_name("pre-commit.old")
     if path.exists() and not is_ours(path):
         if not force:
-            sys.exit(f"commit-warden: {path} already exists and isn't ours.\n"
+            sys.exit(f"ezco: {path} already exists and isn't ours.\n"
                      "Re-run with --force: your hook will be kept as pre-commit.old and still run first.")
         if old.exists():
-            sys.exit(f"commit-warden: {old} already exists too. Move one of them yourself first, so nothing is lost.")
+            sys.exit(f"ezco: {old} already exists too. Move one of them yourself first, so nothing is lost.")
         path.rename(old)
-        print(f"commit-warden: your existing hook was saved as {old.name} and will still run first")
+        print(f"ezco: your existing hook was saved as {old.name} and will still run first")
     action = "updated" if is_ours(path) else "installed"
     path.parent.mkdir(parents=True, exist_ok=True)
     # forward slashes work in Git for Windows' sh too
@@ -113,26 +119,26 @@ def install(force=False):
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(script)
     os.chmod(path, 0o755)
-    print(f"commit-warden: {action}. Every `git commit` in this repo is now checked. ({path})")
+    print(f"ezco: {action}. Every `git commit` in this repo is now checked. ({path})")
     install_post_merge()
 
 
 POST_MERGE_SCRIPT = """#!/bin/sh
 {mark}
 # after `git pull`: re-check AI-agent files the pull brought in. Warns only, never fails.
-"{python}" -m commit_warden guard --no-quarantine . || true
+"{python}" -m ezco guard --no-quarantine . || true
 """
 
 
 def install_post_merge():
     path = hook_path("post-merge")
     if path.exists() and not is_ours(path):
-        print(f"commit-warden: {path} already exists and isn't ours, so agent files won't be re-checked after git pull")
+        print(f"ezco: {path} already exists and isn't ours, so agent files won't be re-checked after git pull")
         return
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(POST_MERGE_SCRIPT.format(mark=HOOK_MARK, python=sys.executable.replace("\\", "/")))
     os.chmod(path, 0o755)
-    print("commit-warden: agent files (CLAUDE.md, .cursorrules...) are re-checked after every git pull")
+    print("ezco: agent files (CLAUDE.md, .cursorrules...) are re-checked after every git pull")
 
 
 def uninstall():
@@ -141,12 +147,12 @@ def uninstall():
         post_merge.unlink()
     path = hook_path()
     if not is_ours(path):
-        print("commit-warden: no commit-warden hook found")
+        print("ezco: no ezco hook found")
         return
     path.unlink()
     old = path.with_name("pre-commit.old")
     if old.exists():
         old.rename(path)
-        print("commit-warden: hook removed, your previous hook is back in place")
+        print("ezco: hook removed, your previous hook is back in place")
     else:
-        print("commit-warden: hook removed")
+        print("ezco: hook removed")

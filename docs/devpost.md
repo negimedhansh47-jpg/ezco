@@ -1,6 +1,6 @@
 # Devpost write-up (paste-ready)
 
-**Name:** commit-warden
+**Name:** ezco
 **Track:** AI, Agentic Systems, Cybersecurity, and Dev Tools
 **Tagline:** A security guard for AI coding agents, at clone, install and commit time.
 
@@ -10,9 +10,9 @@ AI coding agents now write code, install packages and read every file in a repo.
 
 ## What it does
 
-- **`warden clone <url>`** clones a repo, then checks its AI-agent files (Claude Code, Codex, Gemini CLI, Cursor, Windsurf, Cline, Copilot) before any agent opens it. Dangerous files are renamed to `.quarantined`, so no agent loads them. Hidden Unicode "tag" characters are decoded, so you see the smuggled message.
-- **`warden install --agent`** adds a hook to Claude Code, Codex or Gemini CLI. When the agent tries `pip install` or `npm i` with a fake or typo package, the command is denied and the agent is told why.
-- **`warden install`** adds a git pre-commit hook. It blocks commits that add fake packages, leaked secrets (with exact revoke steps per key), or poisoned MCP tools and agent files.
+- **`ezco clone <url>`** clones a repo, then checks its AI-agent files (Claude Code, Codex, Gemini CLI, Cursor, Windsurf, Cline, Copilot) before any agent opens it. Dangerous files are renamed to `.quarantined`, so no agent loads them. Hidden Unicode "tag" characters are decoded, so you see the smuggled message.
+- **`ezco install --agent`** adds a hook to Claude Code, Codex or Gemini CLI. When the agent tries `pip install` or `npm i` with a fake or typo package, the command is denied and the agent is told why.
+- **`ezco install`** adds a git pre-commit hook. It blocks commits that add fake packages, leaked secrets (with exact revoke steps per key), or poisoned MCP tools and agent files.
 - **`--deep`** (optional) sends redacted code to an LLM on Groq for attacks the rules can't see. The LLM can only add warnings, never cancel a rule.
 
 ## How we built it
@@ -25,7 +25,7 @@ Plain Python 3.11+, standard library only, zero dependencies. Package checks use
 - **PowerShell turned exit code 2 into 1**, so the first gate didn't block anything. Fixed by answering with JSON "deny" instead of relying on exit codes.
 - **No Claude Code hook can stop `CLAUDE.md` loading.** So the clone guard has to run before the agent opens the folder.
 - **Cursor's hook docs don't say if "allow" skips the approval prompt.** A gate there could make Cursor less safe, so I left it out on purpose.
-- **A cloned repo's author writes its ignore files**, so in clone mode `warden:ignore` and `.wardenignore` are not honoured.
+- **A cloned repo's author writes its ignore files**, so in clone mode `ezco:ignore` and `.ezcoignore` are not honoured.
 
 ## Accomplishments that we're proud of
 

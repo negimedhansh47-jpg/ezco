@@ -38,7 +38,7 @@ URL_CREDS = re.compile(r"\b[a-z][a-z0-9+.-]{0,20}://[^\s:/@'\"]{1,100}:([^\s/@'\
 LOCAL_HOST = re.compile(r"^(localhost|127\.|0\.0\.0\.0|host\.docker\.internal|[^.]+$)")  # no dot = docker service name
 JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
 
-IGNORE_MARK = "warden:ignore"  # put this in a comment to silence a line on purpose
+IGNORE_MARK = "ezco:ignore"  # put this in a comment to silence a line on purpose
 
 REVOKE_GUIDE = json.loads((Path(__file__).parent / "data" / "revoke_guide.json").read_text())
 

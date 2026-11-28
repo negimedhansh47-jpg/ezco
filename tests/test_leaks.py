@@ -1,6 +1,6 @@
 import unittest
 
-from commit_warden import leaks
+from ezco import leaks
 
 # Fake keys are built from pieces so this file never contains a real-looking key
 # (GitHub push protection would block it, and the scanner would flag its own tests).

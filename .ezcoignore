@@ -1,0 +1,3 @@
+# ezco skips these paths. demo/ and tests/ contain planted fake secrets and attacks on purpose.
+demo/
+tests/

@@ -10,7 +10,7 @@ import shlex
 import sys
 from pathlib import Path
 
-from commit_warden import packages
+from ezco import packages
 
 # (command words, ecosystem). Longest prefixes first so "uv pip install" wins over "uv".
 INSTALLERS = [
@@ -79,7 +79,7 @@ HARNESSES = {
     "codex": (Path(".codex") / "hooks.json", "PreToolUse", "Bash"),
     "gemini": (Path(".gemini") / "settings.json", "BeforeTool", "run_shell_command"),
 }
-MARK = "commit_warden agent-hook"
+MARK = "ezco agent-hook"
 
 
 def agent_hook(stdin=sys.stdin, harness="claude"):
@@ -96,7 +96,7 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
         if harness == "gemini":
             print("{}")  # Gemini parses stdout as JSON; its docs allow with {}
         return 0
-    lines = [f"commit-warden blocked this install: {f['where']}: {f['reason']}" for f in blocks]
+    lines = [f"ezco blocked this install: {f['where']}: {f['reason']}" for f in blocks]
     lines.append("Do not install it. Use the real package name (check pypi.org / npmjs.com), "
                  "or ask the user before installing anything unknown.")
     reason = "\n".join(lines)
@@ -114,11 +114,12 @@ def hook_command(harness="claude"):
     # because PowerShell can't run a quoted path without `&`.
     python = sys.executable.replace("\\", "/")
     python = python if " " not in python else chr(34) + python + chr(34)
-    return f"{python} -m commit_warden agent-hook" + ("" if harness == "claude" else f" --for {harness}")
+    return f"{python} -m ezco agent-hook" + ("" if harness == "claude" else f" --for {harness}")
 
 
 def ours(group):
-    return MARK in json.dumps(group)
+    text = json.dumps(group)
+    return MARK in text or "commit_warden agent-hook" in text  # old name, before ezco
 
 
 def load(path):
@@ -139,7 +140,7 @@ def uninstall_agent(settings_path=None, harness="claude"):
         if not settings["hooks"]:
             del settings["hooks"]
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-    print(f"commit-warden: agent gate removed from {settings_path}")
+    print(f"ezco: agent gate removed from {settings_path}")
 
 
 def install_agent(settings_path=None, harness="claude"):
@@ -150,11 +151,11 @@ def install_agent(settings_path=None, harness="claude"):
     groups = settings.setdefault("hooks", {}).setdefault(event, [])
     wanted = {"matcher": matcher, "hooks": [{"type": "command", "command": hook_command(harness)}]}
     if [g for g in groups if ours(g)] == [wanted]:
-        print(f"commit-warden: agent gate already in {settings_path}")
+        print(f"ezco: agent gate already in {settings_path}")
         return
     groups[:] = [g for g in groups if not ours(g)] + [wanted]  # also replaces older installs (Bash-only, exit-code hack)
     settings_path.parent.mkdir(parents=True, exist_ok=True)
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     name = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI"}[harness]
-    print(f"commit-warden: agent gate on. {name}'s package installs are now checked first ({settings_path})"
+    print(f"ezco: agent gate on. {name}'s package installs are now checked first ({settings_path})"
           + ("\n  Codex asks you to review and trust new hooks before they run." if harness == "codex" else ""))

@@ -1,6 +1,6 @@
 # Code walkthrough (one page)
 
-Everything lives in `commit_warden/`. Each file does one job. They share one idea: a check returns a list of **findings**, and each finding is `BLOCK` (stop) or `WARN` (tell, but allow).
+Everything lives in `ezco/`. Each file does one job. They share one idea: a check returns a list of **findings**, and each finding is `BLOCK` (stop) or `WARN` (tell, but allow).
 
 ## `cli.py` - the front door
 - **What:** reads your command (`scan`, `install`, `clone`, `guard`...) and calls the right file.
@@ -8,7 +8,7 @@ Everything lives in `commit_warden/`. Each file does one job. They share one ide
 - **Why:** one place for commands keeps the other files simple. They only check things; they never print menus.
 
 ## `__main__.py` - two lines
-- Lets you run `python -m commit_warden`. Needed on machines (like this one) where Windows blocks `warden.exe`.
+- Lets you run `python -m ezco`. Needed on machines (like this one) where Windows blocks `ezco.exe`.
 
 ## `packages.py` - fake and typo packages
 - **What:** finds packages in `requirements.txt`, `pyproject.toml`, `package.json`, then asks PyPI or npm if each one is real.

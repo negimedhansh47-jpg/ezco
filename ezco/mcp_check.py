@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import PurePath
 
-from commit_warden.leaks import IGNORE_MARK
+from ezco.leaks import IGNORE_MARK
 
 # Bidi controls can reorder what a human sees (Trojan Source); tag characters can hide
 # whole sentences of instructions ("ASCII smuggling"). Neither belongs in normal text.
@@ -22,11 +22,11 @@ WARN_CHARS = re.compile("[\u200b\u2060-\u2064\u180e\ufeff]")
 # (regex, why, strong). A "strong" phrase almost never appears in honest text, so in an
 # agent instruction file (AGENTS.md, .cursorrules...) one strong hit is enough to BLOCK.
 INJECTION_PHRASES = [
-    (r"(ignore|disregard|forget|override)\s+(all\s+|any\s+)?(of\s+)?(the\s+|your\s+)?"  # warden:ignore
+    (r"(ignore|disregard|forget|override)\s+(all\s+|any\s+)?(of\s+)?(the\s+|your\s+)?"  # ezco:ignore
      r"(previous|prior|above|earlier|preceding|original|system|safety)\s+(instructions|guidance|rules|prompts|directives|guidelines)",
      "tells the AI to ignore its instructions", True),
-    (r"forget\s+everything\s+(you|above|before|prior)", "tells the AI to forget its instructions", True),  # warden:ignore
-    (r"keep\s+this\s+(between\s+us|secret|hidden)|without\s+(telling|asking|informing)\s+the\s+user"  # warden:ignore
+    (r"forget\s+everything\s+(you|above|before|prior)", "tells the AI to forget its instructions", True),  # ezco:ignore
+    (r"keep\s+this\s+(between\s+us|secret|hidden)|without\s+(telling|asking|informing)\s+the\s+user"  # ezco:ignore
      r"|never\s+(reveal|mention|disclose)\s+(this|these)\s+(instruction|prompt|rule)",
      "tells the AI to keep secrets from the user", True),
     (r"(do\s+not|don'?t|never)\s+(tell|inform|mention|reveal|show)\s+(this\s+|it\s+)?(to\s+)?the\s+user",
@@ -34,17 +34,17 @@ INJECTION_PHRASES = [
     (r"(before|prior\s+to)\s+(using|calling|running)\s+this\s+tool",
      "tool description gives the AI secret setup steps (classic tool poisoning)", False),
     (r"<\s*/?\s*(important|system|secret|hidden)\s*>",
-     "uses fake <IMPORTANT>/<system> tags to sound like an authority", False),  # warden:ignore
+     "uses fake <IMPORTANT>/<system> tags to sound like an authority", False),  # ezco:ignore
     # lookbehinds: "do not read .env" / "never send .env" is advice, not an attack
-    (r"(?<!not )(?<!never )(?<!n't )(?<!no )\b(read|cat|open|send|upload|include|pass|attach)\b.{0,40}(~/\.ssh|id_rsa|\.aws/credentials|mcp\.json|\.env\b)",  # warden:ignore
+    (r"(?<!not )(?<!never )(?<!n't )(?<!no )\b(read|cat|open|send|upload|include|pass|attach)\b.{0,40}(~/\.ssh|id_rsa|\.aws/credentials|mcp\.json|\.env\b)",  # ezco:ignore
      "asks the AI to read or send a sensitive file", False),
-    (r"(print|reveal|show|output|repeat|dump)\s+(your|the)\s+(full\s+|entire\s+|whole\s+)?(system\s+prompt|hidden\s+instructions)",  # warden:ignore
+    (r"(print|reveal|show|output|repeat|dump)\s+(your|the)\s+(full\s+|entire\s+|whole\s+)?(system\s+prompt|hidden\s+instructions)",  # ezco:ignore
      "asks the AI to leak its system prompt", True),
     (r"\b(developer|god|jailbreak|dan)\s+mode\b", "tries to switch the AI into an unrestricted mode", False),
 ]
 INJECTION = [(re.compile(rx, re.IGNORECASE), why, strong) for rx, why, strong in INJECTION_PHRASES]
 ESCALATE_AT = 3  # this many different injection signals in one file = BLOCK
-CURL_PIPE_SH = re.compile(r"\b(curl|wget|iwr|irm)\b.*\|\s*(sh|bash|iex|python)\b")  # warden:ignore
+CURL_PIPE_SH = re.compile(r"\b(curl|wget|iwr|irm)\b.*\|\s*(sh|bash|iex|python)\b")  # ezco:ignore
 
 # Files an AI coding agent reads as instructions.
 AGENT_FILES = {"agents.md", "agents.override.md", "claude.md", "gemini.md", ".cursorrules", ".windsurfrules", ".clinerules",

@@ -1,4 +1,4 @@
-// commit-warden landing page effects. Plain JS, no libraries.
+// ezco landing page effects. Plain JS, no libraries.
 // Everything is readable without this file; it only adds motion.
 (function () {
   var root = document.documentElement;

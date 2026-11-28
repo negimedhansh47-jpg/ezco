@@ -52,7 +52,7 @@
   "jwt": {
     "name": "JSON Web Token",
     "url": "",
-    "steps": "If this is a real login or API token, revoke it (log the session out or rotate the signing key). If it is a test token, add '# warden:ignore' to the line."
+    "steps": "If this is a real login or API token, revoke it (log the session out or rotate the signing key). If it is a test token, add '# ezco:ignore' to the line."
   },
   "generic": {
     "name": "Hard-coded secret",

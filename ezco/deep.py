@@ -11,10 +11,10 @@ import os
 import re
 import urllib.request
 
-from commit_warden.leaks import redact
+from ezco.leaks import redact
 
 API_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "openai/gpt-oss-120b"  # Groq's named replacement after llama-3.3 retired (Aug 2026); override with WARDEN_MODEL
+DEFAULT_MODEL = "openai/gpt-oss-120b"  # Groq's named replacement after llama-3.3 retired (Aug 2026); override with EZCO_MODEL
 MAX_CHARS = 20_000  # keeps one request inside free-tier token limits
 
 SYSTEM_PROMPT = """You are a security reviewer for code written by AI coding agents.
@@ -30,7 +30,7 @@ If nothing is suspicious, answer []."""
 def post_json(url, payload, api_key):
     request = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers={
         "Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
-        "User-Agent": "commit-warden"})
+        "User-Agent": "ezco"})
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)
 
@@ -52,7 +52,7 @@ def review(code_text, post=post_json, env_file=".env"):
     if not api_key:
         return [], "deep mode skipped: set GROQ_API_KEY as an environment variable or in a .env file here (free key at console.groq.com/keys)"
     safe_text = redact(code_text)[:MAX_CHARS]
-    payload = {"model": os.environ.get("WARDEN_MODEL", DEFAULT_MODEL), "temperature": 0,
+    payload = {"model": os.environ.get("EZCO_MODEL", DEFAULT_MODEL), "temperature": 0,
                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                             {"role": "user", "content": f"<code>\n{safe_text}\n</code>"}]}
     try:

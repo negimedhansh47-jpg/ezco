@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from commit_warden import deep, leaks
+from ezco import deep, leaks
 
 AWS = "AKIA" + "Y" * 16
 CODE = f"KEY = '{AWS}'\ndb_password = \"hunter2hunter2\"\nsend(open('.env').read())\n"

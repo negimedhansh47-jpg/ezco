@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from commit_warden import packages
+from ezco import packages
 
 NOW = datetime(2026, 11, 27, tzinfo=timezone.utc)
 OLD_AND_POPULAR = {"created": NOW - timedelta(days=3000), "weekly_downloads": 1_000_000}
@@ -22,7 +22,7 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(packages.parse_package_json(text), ["ok"])
 
     def test_requirements_urls_paths_and_ignore_mark(self):
-        text = "git+https://github.com/u/p.git\n./local_pkg\nname @ https://x/y.whl\nfoo  # warden:ignore\nflask\n"
+        text = "git+https://github.com/u/p.git\n./local_pkg\nname @ https://x/y.whl\nfoo  # ezco:ignore\nflask\n"
         self.assertEqual(packages.parse_requirements(text), ["flask"])
 
     def test_pyproject(self):

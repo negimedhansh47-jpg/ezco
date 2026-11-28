@@ -1,5 +1,5 @@
-"""Command line: `warden scan <files or folders>`, `warden install`, `warden uninstall`.
-`warden hook` is what git runs before each commit."""
+"""Command line: `ezco scan <files or folders>`, `ezco install`, `ezco uninstall`.
+`ezco hook` is what git runs before each commit."""
 
 import argparse
 import os
@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 
-from commit_warden import clone, deep, gate, hook, leaks, mcp_check, packages
+from ezco import clone, deep, gate, hook, leaks, mcp_check, packages
 
 ENV_FILE = re.compile(r"^\.env(\.(?!example$|sample$|template$)[\w.-]+)?$")  # .env, .env.local; not .env.example
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build", ".next"}
@@ -39,10 +39,10 @@ def text_checks(lines, path, full_text):
 
 
 def walk(paths, ignore):
-    """Yield every file under the given files/folders, skipping junk folders and .wardenignore."""
+    """Yield every file under the given files/folders, skipping junk folders and .ezcoignore."""
     for p in paths:
         if os.path.isdir(p):
-            # a folder you name yourself is always scanned, even if .wardenignore lists it
+            # a folder you name yourself is always scanned, even if .ezcoignore lists it
             rules = [] if hook.is_ignored(os.path.join(p, "x"), ignore) else ignore
             for root, dirs, files in os.walk(p):
                 dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
@@ -100,7 +100,7 @@ def staged():
 
 def print_report(findings, notes, in_hook):
     if not findings:
-        print("commit-warden: all clear")
+        print("ezco: all clear")
     for f in findings:
         print(f"[{f['severity']}] {f['where']}: {f['reason']}")
         if "fix" in f:
@@ -116,13 +116,13 @@ def print_report(findings, notes, in_hook):
         print(f"\n{len(findings)} warning(s), nothing blocking" + (" - commit allowed" if in_hook else ""))
     if blocks and in_hook:
         print("Commit blocked. Fix the BLOCK items above, or if one is a false alarm:\n"
-              "  - add '# warden:ignore' to that line, or add the path to .wardenignore\n"
+              "  - add '# ezco:ignore' to that line, or add the path to .ezcoignore\n"
               "  - skip the check once: git commit --no-verify")
 
 
 def main(argv=None):
     sys.stdout.reconfigure(errors="backslashreplace")  # odd filenames must never crash the report
-    parser = argparse.ArgumentParser(prog="warden", description="Security guard for AI-written commits")
+    parser = argparse.ArgumentParser(prog="ezco", description="Security guard for AI-written commits")
     # metavar + no help= on `hook`/`agent-hook`: git and Claude Code run those, people don't, so --help hides them
     sub = parser.add_subparsers(dest="command", required=True, metavar="{scan,install,uninstall,clone,guard}")
     scan_cmd = sub.add_parser("scan", help="scan files or folders now")
@@ -135,7 +135,7 @@ def main(argv=None):
     install_cmd.add_argument("--agent", nargs="?", const="claude", choices=[*gate.HARNESSES, "all"],
                              help="also check an AI agent's package installs before they run "
                                   "(claude by default; codex, gemini or all)")
-    sub.add_parser("uninstall", help="remove every commit-warden hook from this repo")
+    sub.add_parser("uninstall", help="remove every ezco hook from this repo")
     agent_cmd = sub.add_parser("agent-hook")  # what the agent runs before each shell command
     agent_cmd.add_argument("--for", dest="harness", choices=list(gate.HARNESSES), default="claude")
     deep_help = "also ask an LLM; its hits quarantine too (needs GROQ_API_KEY)"
@@ -155,7 +155,7 @@ def main(argv=None):
         return clone.clone(args.url, args.folder, use_deep=args.deep)
     if args.command == "guard":
         if not os.path.isdir(args.folder):
-            print(f"commit-warden: no folder called {args.folder}")
+            print(f"ezco: no folder called {args.folder}")
             return 2
         return 1 if clone.guard(args.folder, quarantine=not args.no_quarantine, use_deep=args.deep) else 0
     if args.command == "install":
@@ -172,8 +172,8 @@ def main(argv=None):
     findings, deps, review_text = staged() if in_hook else scan(args.paths)
     findings += packages.check_packages(sorted(set(deps)))
     notes = []
-    # git can't pass flags to a hook, so deep mode in a commit is turned on with WARDEN_DEEP=1
-    if (args.deep or os.environ.get("WARDEN_DEEP") == "1") and review_text:
+    # git can't pass flags to a hook, so deep mode in a commit is turned on with EZCO_DEEP=1
+    if (args.deep or os.environ.get("EZCO_DEEP") == "1") and review_text:
         deep_findings, note = deep.review(review_text)
         findings += deep_findings
         notes.append(note)

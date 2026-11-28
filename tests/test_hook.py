@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from commit_warden import cli, hook
+from ezco import cli, hook
 
 AWS = "AKIA" + "Z" * 16
 PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
@@ -61,14 +61,14 @@ class HookTests(unittest.TestCase):
         _, deps, _ = cli.staged()
         self.assertEqual(deps, [("numpy", "pypi")])
 
-    def test_wardenignore(self):
-        self.write(".wardenignore", "demo/\n")
+    def test_ezcoignore(self):
+        self.write(".ezcoignore", "demo/\n")
         self.write("demo/leak.py", f"KEY = '{AWS}'\n")
         findings, _, _ = cli.staged()
         self.assertEqual(findings, [])
 
     def test_inline_ignore_mark(self):
-        self.write("app.py", f"KEY = '{AWS}'  # warden:ignore\n")
+        self.write("app.py", f"KEY = '{AWS}'  # ezco:ignore\n")
         self.assertEqual(cli.staged()[0], [])
 
     def test_installed_hook_blocks_a_real_commit(self):
@@ -88,6 +88,12 @@ class HookTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             hook.install()
         self.assertIn("echo mine", hook_file.read_text())
+
+    def test_hook_from_old_name_is_replaced_not_refused(self):
+        hook_file = Path(self.repo, ".git", "hooks", "pre-commit")
+        hook_file.write_text("#!/bin/sh\n# installed by commit-warden\nexec python -m commit_warden hook\n")
+        hook.install()
+        self.assertIn("-m ezco hook", hook_file.read_text())
 
     def test_force_keeps_old_hook_and_uninstall_restores_it(self):
         hooks = Path(self.repo, ".git", "hooks")

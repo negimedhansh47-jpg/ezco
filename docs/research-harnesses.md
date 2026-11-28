@@ -1,6 +1,6 @@
 # Agent harness formats (research, Nov 27, 2026)
 
-Read from each tool's official docs. "Unverified" = the docs don't say, so commit-warden doesn't rely on it.
+Read from each tool's official docs. "Unverified" = the docs don't say, so ezco doesn't rely on it.
 
 ## Claude Code — https://code.claude.com/docs/en/hooks
 - Hooks: `.claude/settings.json` / `settings.local.json`, `hooks.<Event>[{matcher, hooks:[{type:"command", command}]}]`.
@@ -13,7 +13,7 @@ Read from each tool's official docs. "Unverified" = the docs don't say, so commi
 - Hooks: `.cursor/hooks.json` = `{"version": 1, "hooks": {"<event>": [{"command": "..."}]}}`. Project hooks run in trusted workspaces.
 - Events that run on their own include `sessionStart`, `afterFileEdit`, `stop`, `beforeShellExecution`.
 - `beforeShellExecution` stdin: top-level `command`. Output: `{"permission": "allow"|"deny"|"ask", "user_message", "agent_message"}`. "Invalid JSON or a response that doesn't match the hook's schema blocks the action."
-- **Unverified:** what empty stdout does, and whether `"allow"` skips the user's normal approval. **So commit-warden has no Cursor install gate:** answering "allow" could auto-approve every command.
+- **Unverified:** what empty stdout does, and whether `"allow"` skips the user's normal approval. **So ezco has no Cursor install gate:** answering "allow" could auto-approve every command.
 - Windows: the desktop app runs hooks through PowerShell.
 - MCP: `.cursor/mcp.json` (`mcpServers`). Rules: `.cursor/rules/*.mdc`, `AGENTS.md`.
 

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from commit_warden import cli
+from ezco import cli
 
 AWS = "AKIA" + "X" * 16
 

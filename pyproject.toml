@@ -1,5 +1,5 @@
 [project]
-name = "commit-warden"
+name = "ezco"
 version = "0.1.0"
 description = "Security guard for AI coding agents: fake packages, leaked secrets, poisoned agent files, at commit, install and clone time"
 readme = "README.md"
@@ -23,13 +23,13 @@ Homepage = "https://github.com/negimedhansh47-jpg/commit-warden"
 Issues = "https://github.com/negimedhansh47-jpg/commit-warden/issues"
 
 [project.scripts]
-warden = "commit_warden.cli:main"
+ezco = "ezco.cli:main"
 
 [tool.setuptools]
-packages = ["commit_warden"]
+packages = ["ezco"]
 
 [tool.setuptools.package-data]
-commit_warden = ["data/*.json"]
+ezco = ["data/*.json"]
 
 [build-system]
 requires = ["setuptools>=77"]  # 77+ understands the plain `license = "MIT"` form

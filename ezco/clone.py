@@ -13,7 +13,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from commit_warden import deep, leaks, mcp_check
+from ezco import deep, leaks, mcp_check
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 # (folder, file) that can hold hook commands or MCP servers an agent runs on its own.
@@ -123,7 +123,7 @@ def check_file(path, where):
     # errors="replace": one bad byte must not make an agent file "binary" and skip the check
     # utf-8-sig: a BOM must not make settings.json "invalid JSON" and hide its hooks
     text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
-    # The repo's author controls warden:ignore marks and .wardenignore, so neither counts here.
+    # The repo's author controls ezco:ignore marks and .ezcoignore, so neither counts here.
     lines = [(n, line.replace(leaks.IGNORE_MARK, "")) for n, line in enumerate(text.splitlines(), start=1)]
     findings = leaks.scan_lines(lines, where) + mcp_check.scan_lines(lines, where, text)
     if mcp_check.is_agent_file(path, text):
@@ -172,13 +172,13 @@ def guard(root, quarantine=True, use_deep=False):
     if note:
         print(f"note: {note}")
     if not bad:
-        print("commit-warden: agent files look clean" if not findings else
-              f"\ncommit-warden: {len(findings)} warning(s) in agent files, nothing quarantined. Read them before opening an agent here.")
+        print("ezco: agent files look clean" if not findings else
+              f"\nezco: {len(findings)} warning(s) in agent files, nothing quarantined. Read them before opening an agent here.")
         return []
     if not quarantine:
-        print(f"\ncommit-warden: {len(bad)} agent file(s) look dangerous. Do NOT open an AI agent here until you have read them.")
+        print(f"\nezco: {len(bad)} agent file(s) look dangerous. Do NOT open an AI agent here until you have read them.")
         return [p for p, _ in bad]
-    print(f"\ncommit-warden: quarantined {len(bad)} file(s) so no AI agent loads them:")
+    print(f"\nezco: quarantined {len(bad)} file(s) so no AI agent loads them:")
     for path, where in bad:
         os.replace(path, path + ".quarantined")  # replace: a pre-shipped .quarantined file can't block the rename
         print(f"  {where} -> {where}.quarantined")
@@ -201,5 +201,5 @@ def clone(url, folder=None, use_deep=False):
     code = subprocess.run(["git", "clone", "--", url, folder]).returncode
     if code != 0:
         return code
-    print(f"\ncommit-warden: checking the agent files in {folder} ...")
+    print(f"\nezco: checking the agent files in {folder} ...")
     return 1 if guard(folder, use_deep=use_deep) else 0

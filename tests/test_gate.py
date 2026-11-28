@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from commit_warden import gate
+from ezco import gate
 
 
 class ParseInstall(unittest.TestCase):
@@ -96,11 +96,21 @@ class InstallAgent(unittest.TestCase):
     def test_old_bash_only_install_is_upgraded(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "settings.json"
-            old = {"matcher": "Bash", "hooks": [{"type": "command", "command": "py -m commit_warden agent-hook"}]}
+            old = {"matcher": "Bash", "hooks": [{"type": "command", "command": "py -m ezco agent-hook"}]}
             path.write_text(json.dumps({"hooks": {"PreToolUse": [old]}}), encoding="utf-8")
             gate.install_agent(path)
             pre = json.loads(path.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
             self.assertEqual([e["matcher"] for e in pre], ["Bash|PowerShell"])
+
+    def test_install_from_old_name_is_replaced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            old = {"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": "py -m commit_warden agent-hook"}]}
+            path.write_text(json.dumps({"hooks": {"PreToolUse": [old]}}), encoding="utf-8")
+            gate.install_agent(path)
+            pre = json.loads(path.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+            self.assertEqual(len(pre), 1)
+            self.assertIn("-m ezco agent-hook", pre[0]["hooks"][0]["command"])
 
 
 if __name__ == "__main__":

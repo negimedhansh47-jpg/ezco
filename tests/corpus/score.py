@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from commit_warden import clone, gate  # noqa: E402
+from ezco import clone, gate  # noqa: E402
 
 HERE = Path(__file__).parent
 

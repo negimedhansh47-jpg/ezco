@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from commit_warden import mcp_check
+from ezco import mcp_check
 
 
 def reasons(text, name="tools.py"):

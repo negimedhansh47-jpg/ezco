@@ -43,7 +43,7 @@ POPULAR_SET = {eco: set(names) for eco, names in POPULAR.items()}  # fast "is it
 def parse_requirements(text):
     names = []
     for line in text.splitlines():
-        if "warden:ignore" in line:
+        if "ezco:ignore" in line:
             continue
         line = line.split("#")[0].strip()
         if not line or line.startswith("-"):  # skips -r, -e, --index-url lines
@@ -78,7 +78,7 @@ def parse_package_json(text):
 
 def fetch_json(url):
     """Return the parsed JSON, or None if the server says 404 (not found)."""
-    request = urllib.request.Request(url, headers={"User-Agent": "commit-warden"})
+    request = urllib.request.Request(url, headers={"User-Agent": "ezco"})
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             return json.load(response)
