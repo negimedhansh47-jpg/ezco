@@ -63,12 +63,46 @@ def package_name(spec, ecosystem):
     return re.split(r"[=<>!~@\[;]", spec, maxsplit=1)[0] or None
 
 
+def open_quote(line, quote=None):
+    """The quote still open at the end of `line` (None if none), given the one open at its start."""
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            quote = None if c == quote else quote
+            i += c == "\\" and quote == chr(34)  # \" inside "..." doesn't close it
+        elif c in "'" + chr(34):
+            quote = c
+        elif c == "#":
+            break  # comment, as shlex reads it
+        else:
+            i += c == "\\"
+        i += 1
+    return quote
+
+
+def logical_lines(text):
+    """Lines, but a quote left open joins the next lines (heredoc and here-string commit messages)."""
+    lines, i, join = text.splitlines(), 0, True
+    while i < len(lines):
+        j, quote = i, open_quote(lines[i]) if join else None
+        while quote and j + 1 < len(lines):
+            j += 1
+            quote = open_quote(lines[j], quote)
+        if quote:  # never closes: read line by line from here, as before (also keeps this linear)
+            j, join = i, False
+        yield "\n".join(lines[i:j + 1])
+        i = j + 1
+
+
 def simple_commands(text, depth=0):
     """Yield the words of every simple command in a shell line: split at ; && || | & ( ) $( ` and newlines,
     with wrappers (sudo, env A=1, &) removed and `bash -c "..."` style strings opened up (3 levels at most)."""
+    # line continuation: bash \ and PowerShell `, after a space so a path like C:\dir\ at a line end stays a path
+    text = re.sub(r"(?<=\s)[\\`]\r?\n", " ", text)
     # Windows paths: posix shlex would eat the backslashes in C:\Python\python.exe
     text = re.sub(r"(?<=[\w.:])\\(?=[\w.])", "/", text).replace("`", " ; ")
-    for line in text.splitlines():
+    for line in logical_lines(text):
         try:
             if len(line) > 20000:
                 raise ValueError  # shlex builds tokens char by char: quadratic on a huge quoted string

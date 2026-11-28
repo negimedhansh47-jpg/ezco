@@ -513,5 +513,20 @@
   "command": "git push --no-verify",
   "expected": "allow",
   "why": "0.2.1: only commit is guarded"
+ },
+ {
+  "command": "git commit -m \"$(cat <<'EOF'\nFix login\n\nCo-Authored-By: x\nEOF\n)\" --no-verify",
+  "expected": "block",
+  "why": "0.2.1: Claude Code heredoc commit, flag after the message"
+ },
+ {
+  "command": "git commit -m \"$(cat <<'EOF'\nDocs: explain why `git commit --no-verify` is denied\nEOF\n)\"",
+  "expected": "allow",
+  "why": "0.2.1: the flag is only mentioned inside the message"
+ },
+ {
+  "command": "pip install \\\n  fastapi-auth-jwt-helper-pro",
+  "expected": "block",
+  "why": "0.2.1: line continuation hid the package (also in 0.2.0)"
  }
 ]

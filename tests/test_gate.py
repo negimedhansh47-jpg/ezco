@@ -71,6 +71,19 @@ class SkipsHooks(unittest.TestCase):
                         "echo git commit -n", "git log -n 3", "git commit -am " + q + "skip -n" + q]:
             self.assertFalse(gate.skips_hooks(command), command)
 
+    def test_multi_line_commands(self):
+        # Claude Code commits with a heredoc message; a flag after it sat on a line of its own
+        q, s, bt, bs = chr(34), chr(39), chr(96), chr(92)
+        heredoc = "git commit -m " + q + "$(cat <<" + s + "EOF" + s + "\nTitle\n\ndon" + s + "t {}\nEOF\n)" + q
+        self.assertTrue(gate.skips_hooks(heredoc.format("x") + " --no-verify"))
+        self.assertTrue(gate.skips_hooks("git commit -m @" + s + "\nwip\n" + s + "@ --no-verify"))
+        self.assertTrue(gate.skips_hooks("git commit " + bs + "\n  -n -m x"))
+        self.assertFalse(gate.skips_hooks(heredoc.format(bt + "git commit --no-verify" + bt)))  # only mentioned
+        self.assertEqual(gate.parse_install(heredoc.format("pip install x9")), [])  # message text, not a command
+        self.assertEqual(gate.parse_install("pip install " + bs + "\n  x9"), [("x9", "pypi")])
+        self.assertEqual(gate.parse_install("cd C:" + bs + "d" + bs + "\npip install x9"), [("x9", "pypi")])
+        self.assertEqual(gate.parse_install("echo " + s + "a\npip install x9"), [("x9", "pypi")])  # never closes
+
 
 class AgentHook(unittest.TestCase):
     BLOCK = [{"severity": "BLOCK", "where": "pypi package 'reqeusts'", "reason": "does not exist"}]
