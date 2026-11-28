@@ -72,8 +72,7 @@ python, git, github-actions, groq, pypi, npm
 | npm downloads API (`api.npmjs.org`) | Public API | Weekly download counts for npm packages |
 | top-pypi-packages (hugovk) | Public dataset | Top 5,000 PyPI names: skip known-safe packages, spot typo names |
 | npm-high-impact (wooorm, v1.13.0, via jsDelivr) | Public dataset | Top 5,000 npm names by downloads: same use for npm |
-| Hallmark design skill (Claude Code skill, by Together AI) | Design template / AI skill | Theme (Console), design tokens, base CSS and a lint pass for the landing page in `docs/` |
-| Google Fonts (Host Grotesk, Atkinson Hyperlegible Mono) | Web fonts | Typefaces on the landing page |
+| Google Fonts (Bricolage Grotesque, JetBrains Mono) | Web fonts | Typefaces on the landing page |
 | GitHub Pages | Hosting | Serving the landing page from `docs/` |
 
 Code: https://github.com/negimedhansh47-jpg/commit-warden
