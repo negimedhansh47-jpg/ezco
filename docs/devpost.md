@@ -34,7 +34,7 @@ Plain Python 3.11+, standard library only, zero dependencies. Package checks use
 - Cursor / Codex / Gemini files: 30 of 30 correct; 0 false alarms on 102 real config files from public GitHub repos.
 - 0 false alarms on 271 real agent files (awesome-cursorrules, openai/codex, anthropics/claude-code, langfuse).
 - Install gate: 40 of 40 commands correct. Live-tested inside Claude Code on Windows.
-- 96 automated tests, green on 9 CI jobs.
+- 98 automated tests, green on 9 CI jobs.
 
 Test sets were written by a separate AI agent that hadn't seen the code.
 
