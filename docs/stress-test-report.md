@@ -113,7 +113,7 @@ Each new kind has revoke steps. The revoke URLs were checked: each returned HTTP
 
 **Speed:** every regex path was re-timed on 2 MB single lines; each takes 4 s or less.
 
-## Part 4: edge cases
+## Part 4: edge cases (commits 2644b66, 691333f)
 
 Run with `PYTHONIOENCODING` and `PYTHONUTF8` removed, the way a default Windows Python runs. This machine sets `PYTHONIOENCODING=utf-8` globally, which hid the first bug in every earlier test.
 
@@ -139,3 +139,52 @@ Run with `PYTHONIOENCODING` and `PYTHONUTF8` removed, the way a default Windows 
 **Tests:** 7 new (`tests/test_stress3.py`, class `Part4`). All 7 fail on 34ddd59 and pass now. 127 tests, 2 skipped on Windows.
 
 **Score:** corpus unchanged at clone 44/47, harness 44/44, gate 98/98.
+
+## Part 1: site UX (commit 69c3a24)
+
+Checked in a real browser at 1920, 1280, 768 and 375 wide, plus a reading of `style.css` and `script.js`.
+
+- **Bug, fixed:** at 768 and 375 wide, the "Which agents it watches" heading and the whole table card ran off the right edge and were cut off. Its grid column grew to the table's 34rem minimum, so the table's own sideways scroll never started. The fix is `grid-template-columns: minmax(0, 1fr)`. The heading now wraps and the table scrolls inside its card.
+- No page-level sideways scroll at any width.
+- **Contrast:** the lowest text pair is 6.47:1 (red `[BLOCK]` on near-black), so AA passes. Gradient text and the amber slab were checked by eye.
+- **Keyboard:** Tab order is skip link, logo, 3 section links, GitHub, Copy, table, Copy, 2 links. Every stop shows a 3px amber outline.
+- **JS off / reduced motion:** content is hidden for the reveal only under a `.js` class, which the script sets only when motion is allowed. Reduced motion turns every animation and transition off, and the terminal shows its full output without JS.
+- **Slow network:** fonts use `display=swap`, and the script loads last.
+- **Links:** every in-page anchor exists. All external links, the live site, its CSS and JS, Google Fonts and the PyPI page return 200.
+- **No console errors.**
+- **Copy button:** the clipboard is blocked inside the test browser, so only the fallback ("Select and copy") was seen. The success path is not verified.
+
+## Part 2: claims vs real output (commit 69c3a24)
+
+Every command shown on the site, README and video script was rerun.
+
+- **Shown output was trimmed but labelled "Real output".** The terminal and the gate snippet now match the real output word for word.
+- **Bottom command would fail for a pip user.** `python demo/make_trap_repo.py` only exists in a clone of the repo. The command now starts with `git clone ... ; cd ezco`, and the README says so.
+- **Video commit beat failed on 0.1.0.** In stock Windows PowerShell 5.1, `echo reqeusts-toolbeltz > requirements.txt` writes UTF-16. 0.1.0 let that commit through with `2 warning(s), nothing blocking` (bug E2). Re-checked: 0.2.0 blocks it. The script now warns about this and adds the missing `git init`.
+- **False claims fixed in the README:**
+  - "works in cmd": not true (E14).
+  - "a key in a cloned agent file is a BLOCK": it warns since 537e12d.
+  - "doesn't check `.claude/commands`, skills": these are checked since 537e12d.
+- **Numbers updated:** README, Devpost and site now show 127 tests, the clone/harness/gate corpora 44/47, 44/44 and 98/98, and 2 of 500 real agent files quarantined. The old "0 false alarms on 271" is kept only as a dated 0.1.0 result. Each place says the numbers are for 0.2.0, which is not released.
+- **Cache:** the site asset version is bumped to `?v=5`.
+
+## Proposals, not built
+
+These would be new kinds of behaviour, not fixes to an existing claim. Medhansh decides.
+
+1. **Gate denies `git commit --no-verify` from an agent.** Today an agent can skip the commit hook with one flag. The cost is a new rule in the gate, and it could annoy people who use the flag on purpose.
+2. **Gate reads `pip install -r requirements.txt` and `npm install` with no arguments.** Today the gate sees only names typed in the command. A file the agent just wrote is checked only at commit time, which is after the install ran.
+3. **More dependency sections:** Poetry `[tool.poetry.dependencies]`, PEP 735 `[dependency-groups]`, and `package.json` `optionalDependencies` / `peerDependencies`.
+4. **A gate command that works under `cmd.exe`,** if Codex or Gemini CLI turn out to use cmd on Windows. This needs their docs or a live test first.
+5. **A faster give-up on a hanging registry,** for example a 3 s timeout inside the gate only.
+
+## Remaining limits
+
+- Reworded injections with no trigger phrase (corpus m02, m17) need `--deep`. A security guide that quotes an attack gets quarantined (b04, and 2 of 500 real files).
+- A password with spaces in it is not caught.
+- The gate fails open. Offline or a hanging registry means allow, after up to 10 s per 8 unknown names.
+- Shell aliases and functions are not resolved by the gate. `npm install -w web react` looks up `web` once.
+- The gate hook command doesn't run under `cmd.exe`. Codex and Gemini CLI on Windows are unverified.
+- Live gate tests were done only in Claude Code on Windows, on a machine with `PYTHONIOENCODING=utf-8` set. That setting is why bug E1 was never seen there. Codex and Gemini CLI are untested live.
+- Malformed hook or server shapes in a clone are reported clean. Whether an agent would still run them is untested.
+- Everything here is in `main` as 0.2.0. `pip install ezco` still gives 0.1.0 until a `v0.2.0` tag is pushed.
