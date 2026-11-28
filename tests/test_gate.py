@@ -194,9 +194,45 @@ class AgentHook(unittest.TestCase):
         self.assertEqual(self.run_hook("ls", [], "gemini")[1].strip(), "{}")  # Gemini wants JSON even to allow
 
     def test_bad_input_never_blocks(self):
-        with mock.patch("sys.stdout", new=io.StringIO()) as out:
-            self.assertEqual(gate.agent_hook(io.StringIO("not json"), "gemini"), 0)
-        self.assertEqual(out.getvalue().strip(), "{}")
+        for fail_closed in (False, True):  # even fail-closed: unreadable input may not be an install at all
+            with mock.patch("sys.stdout", new=io.StringIO()) as out:
+                self.assertEqual(gate.agent_hook(io.StringIO("not json"), "gemini", fail_closed), 0)
+            self.assertEqual(out.getvalue().strip(), "{}")
+
+    def test_gate_turns_on_strict_new(self):
+        with mock.patch.object(gate.packages, "STRICT_NEW", False):
+            self.run_hook("ls", [])
+            self.assertTrue(gate.packages.STRICT_NEW)
+
+    def test_fail_closed_denies_what_it_could_not_check(self):
+        unchecked = [{"severity": "WARN", "where": "pypi package 'x9'", "reason": gate.packages.UNCHECKED + " (URLError)"}]
+        self.assertEqual(self.run_hook("pip install x9", unchecked), (0, ""))  # default: fail open
+        stdin = io.StringIO(json.dumps({"tool_input": {"command": "pip install x9"}}))
+        with mock.patch.object(gate.packages, "check_packages", return_value=unchecked), \
+                mock.patch("sys.stderr", new=io.StringIO()), mock.patch("sys.stdout", new=io.StringIO()) as out:
+            gate.agent_hook(stdin, "claude", fail_closed=True)
+        self.assertEqual(json.loads(out.getvalue())["hookSpecificOutput"]["permissionDecision"], "deny")
+        # a crash after the install was read is denied too; plain WARNs and non-installs still pass
+        for findings, command, denied in ((RuntimeError("boom"), "pip install x9", True),
+                                          ([{"severity": "WARN", "where": "x", "reason": "new"}], "pip install x9", False),
+                                          ([], "ls", False)):
+            stdin = io.StringIO(json.dumps({"tool_input": {"command": command}}))
+            kw = {"side_effect": findings} if isinstance(findings, Exception) else {"return_value": findings}
+            with mock.patch.object(gate.packages, "check_packages", **kw), \
+                    mock.patch("sys.stderr", new=io.StringIO()), mock.patch("sys.stdout", new=io.StringIO()) as out:
+                gate.agent_hook(stdin, "claude", fail_closed=True)
+            self.assertEqual("deny" in out.getvalue(), denied, command)
+
+    def test_fail_closed_is_written_into_the_hook_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            gate.install_agent(path, fail_closed=True)
+            command = json.loads(path.read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            self.assertTrue(command.endswith("agent-hook --fail-closed"))
+            gate.install_agent(path)  # reinstall without it replaces, not duplicates
+            groups = json.loads(path.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+            self.assertEqual(len(groups), 1)
+            self.assertNotIn("--fail-closed", groups[0]["hooks"][0]["command"])
 
 
 class InstallAgent(unittest.TestCase):

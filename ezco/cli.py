@@ -158,9 +158,12 @@ def main(argv=None):
     install_cmd.add_argument("--agent", nargs="?", const="claude", choices=[*gate.HARNESSES, "all"],
                              help="also check an AI agent's package installs before they run "
                                   "(claude by default; codex, gemini or all)")
+    install_cmd.add_argument("--fail-closed", action="store_true",
+                             help="with --agent: also deny an install the gate could not check (registry down, timeout)")
     sub.add_parser("uninstall", help="remove every ezco hook from this repo")
     agent_cmd = sub.add_parser("agent-hook")  # what the agent runs before each shell command
     agent_cmd.add_argument("--for", dest="harness", choices=list(gate.HARNESSES), default="claude")
+    agent_cmd.add_argument("--fail-closed", action="store_true")
     deep_help = "also ask an LLM; its hits quarantine too (needs GROQ_API_KEY)"
     clone_cmd = sub.add_parser("clone", help="git clone, then quarantine dangerous AI-agent files before you open it")
     clone_cmd.add_argument("url")
@@ -173,7 +176,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.command == "agent-hook":
-        return gate.agent_hook(harness=args.harness)
+        return gate.agent_hook(harness=args.harness, fail_closed=args.fail_closed)
     if args.command == "clone":
         return clone.clone(args.url, args.folder, use_deep=args.deep)
     if args.command == "guard":
@@ -184,7 +187,7 @@ def main(argv=None):
     if args.command == "install":
         result = hook.install(args.force) or 0
         for harness in (gate.HARNESSES if args.agent == "all" else [args.agent] if args.agent else []):
-            gate.install_agent(harness=harness)
+            gate.install_agent(harness=harness, fail_closed=args.fail_closed)
         return result
     if args.command == "uninstall":
         for harness in gate.HARNESSES:

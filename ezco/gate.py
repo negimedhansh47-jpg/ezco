@@ -338,10 +338,12 @@ MARK = "ezco agent-hook"
 GATE_TIMEOUT = 5
 
 
-def agent_hook(stdin=sys.stdin, harness="claude"):
+def agent_hook(stdin=sys.stdin, harness="claude", fail_closed=False):
     """Pre-shell-command hook. Answers with JSON on stdout and exit 0, the deny format every supported harness
-    documents, so it works whichever shell runs it (exit codes get changed by PowerShell). Never blocks on its own errors."""
-    lines, packages.TIMEOUT = [], GATE_TIMEOUT  # one hook call per process, so this changes nothing else
+    documents, so it works whichever shell runs it (exit codes get changed by PowerShell). Fails open on its own
+    errors, unless fail_closed: then an install it could not check is denied too."""
+    lines, wanted = [], set()
+    packages.TIMEOUT, packages.STRICT_NEW = GATE_TIMEOUT, True  # one hook call per process, so this changes nothing else
     try:
         # Bytes, not text: stdin's text mode uses the locale codepage (cp1252), which turned the BOM Windows
         # PowerShell adds into junk, so the JSON failed to parse and 0.1.0 allowed every install.
@@ -355,13 +357,16 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
         wanted = set(parse_install(command))
         for name in dependency_files(command):  # relative to the agent's folder (Claude Code sends cwd)
             wanted.update(added_dependencies(Path(event.get("cwd") or ".") / name))
-        blocks = [f for f in packages.check_packages(sorted(wanted)) if f["severity"] == "BLOCK"]
+        blocks = [f for f in packages.check_packages(sorted(wanted))
+                  if f["severity"] == "BLOCK" or fail_closed and f["reason"].startswith(packages.UNCHECKED)]
         if blocks:
             lines += [f"ezco blocked this install: {f['where']}: {f['reason']}" for f in blocks]
             lines.append("Do not install it. Use the real package name (check pypi.org / npmjs.com), "
-                         "or ask the user before installing anything unknown.")
-    except Exception:
-        pass
+                         "or ask the user before installing anything unknown. If the user wants it, they can run the install themselves.")
+    except Exception as error:
+        if fail_closed and wanted:  # unreadable input stays allowed: we can't tell it is an install, and denying would block ls
+            lines.append(f"ezco could not check this install ({type(error).__name__}) and is set to --fail-closed. "
+                         "Ask the user to run it themselves.")
     if not lines:
         if harness == "gemini":
             print("{}")  # Gemini parses stdout as JSON; its docs allow with {}
@@ -376,7 +381,7 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
     return 0
 
 
-def hook_command(harness="claude"):
+def hook_command(harness="claude", fail_closed=False):
     # Forward slashes work in sh, bash, PowerShell and cmd.exe /C (what Codex uses on Windows, inferred from its
     # source, not live-tested; cmd tested here, quoted
     # spaced path too). Quotes only when needed: PowerShell can't run a quoted path without `&`, and `&` would
@@ -385,7 +390,8 @@ def hook_command(harness="claude"):
     python = python if " " not in python else chr(34) + python + chr(34)
     if harness == "gemini" and python[0] == chr(34) and sys.platform == "win32":
         python = "& " + python  # Gemini CLI always runs hooks in PowerShell on Windows (core/src/utils/shell-utils.ts)
-    return f"{python} -m ezco agent-hook" + ("" if harness == "claude" else f" --for {harness}")
+    return (f"{python} -m ezco agent-hook" + ("" if harness == "claude" else f" --for {harness}")
+            + (" --fail-closed" if fail_closed else ""))  # a flag, not an env var: an env var may never reach the hook
 
 
 def ours(group):
@@ -414,13 +420,13 @@ def uninstall_agent(settings_path=None, harness="claude"):
     print(f"ezco: agent gate removed from {settings_path}")
 
 
-def install_agent(settings_path=None, harness="claude"):
+def install_agent(settings_path=None, harness="claude", fail_closed=False):
     """Add our pre-shell-command hook to this project's settings for that harness, keeping what is there."""
     path, event, matcher = HARNESSES[harness]
     settings_path = settings_path or path
     settings = load(settings_path)
     groups = settings.setdefault("hooks", {}).setdefault(event, [])
-    wanted = {"matcher": matcher, "hooks": [{"type": "command", "command": hook_command(harness)}]}
+    wanted = {"matcher": matcher, "hooks": [{"type": "command", "command": hook_command(harness, fail_closed)}]}
     if [g for g in groups if ours(g)] == [wanted]:
         print(f"ezco: agent gate already in {settings_path}")
         return

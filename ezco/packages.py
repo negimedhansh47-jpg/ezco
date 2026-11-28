@@ -15,6 +15,10 @@ from pathlib import Path
 NEW_DAYS = 30          # younger than this = suspicious
 LOW_DOWNLOADS = 500    # fewer weekly downloads than this = suspicious
 LOOKALIKE_CUTOFF = 0.75  # loose first filter; edit_distance() makes the real decision
+# The agent gate sets this: there a name that is both brand new and barely used is a BLOCK, because an attacker
+# registering a name AIs invent looks exactly like that. Commit and scan keep it a WARN (the install already ran).
+STRICT_NEW = False
+UNCHECKED = "could not check this package"
 
 # Names are checked before they go into a URL, so a crafted file can't change the request.
 VALID_NAME = {
@@ -121,7 +125,8 @@ def pypi_info(name):
                     for files in data["releases"].values() for f in files]
     try:
         stats = fetch_json(f"https://pypistats.org/api/packages/{normalize(name)}/recent")
-        downloads = stats["data"]["last_week"] if stats else None
+        # 404 = no record yet: true of every package on its first day, so it means 0, not "unknown"
+        downloads = stats["data"]["last_week"] if stats else 0
     except (urllib.error.URLError, KeyError, ValueError):
         downloads = None  # stats are a bonus; never fail the check because of them
     return {"created": min(upload_times) if upload_times else None,
@@ -136,9 +141,9 @@ def npm_info(name):
     try:
         stats = fetch_json("https://api.npmjs.org/downloads/point/last-week/"
                            + urllib.parse.quote(name, safe="@/"))
-        downloads = stats["downloads"] if stats else None
+        downloads = stats["downloads"] if stats else 0  # 404 = no record yet, as on PyPI
     except (urllib.error.URLError, KeyError, ValueError):
-        downloads = None
+        downloads = None  # e.g. 429: npm rate-limits this API, so a failed fetch stays "unknown"
     return {"created": parse_time(created) if created else None,
             "weekly_downloads": downloads}
 
@@ -188,6 +193,10 @@ def assess(name, ecosystem, info, now=None):
         problems.append(("BLOCK", f"looks like a typo of popular package '{near}' and is barely used - likely typosquat"))
     elif near:
         problems.append(("WARN", f"name is very close to popular package '{near}' - typo?"))
+    elif STRICT_NEW and new and unused:
+        problems.append(("BLOCK", "brand new and barely used - an AI may have invented this name and someone registered it"))
+    elif STRICT_NEW and new and info["weekly_downloads"] is None:  # stats fetch failed: --fail-closed denies this
+        problems.append(("WARN", f"{UNCHECKED}: brand new and its download count could not be fetched"))
     return problems
 
 
@@ -207,7 +216,7 @@ def check_one(name, ecosystem):
             info = (pypi_info if ecosystem == "pypi" else npm_info)(name)
             problems = assess(name, ecosystem, info)
         except Exception as error:  # network or registry trouble must never crash the commit
-            problems = [("WARN", f"could not check this package ({type(error).__name__})")]
+            problems = [("WARN", f"{UNCHECKED} ({type(error).__name__})")]
         if info_missing_but_private(name, ecosystem, problems):
             problems = [("WARN", "not on public npm - fine if it is your private package")]
     return [{"severity": s, "where": f"{ecosystem} package '{name}'", "reason": r}

@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 from ezco import packages
 
@@ -81,6 +82,36 @@ class AssessTests(unittest.TestCase):
 
     def test_npm_typo_that_does_not_exist_suggests_name(self):
         self.assertIn("did you mean 'express'", packages.assess("expresss", "npm", None, NOW)[0][1])
+
+    def test_brand_new_and_unused_blocks_only_in_the_gate(self):
+        # 0.2.2: a hallucinated name an attacker registered is new and unused; the gate (STRICT_NEW) denies it
+        fresh = {"created": NOW - timedelta(days=3), "weekly_downloads": 0}
+        for strict in (True, False):
+            with mock.patch.object(packages, "STRICT_NEW", strict):
+                self.assertEqual("BLOCK" in [s for s, _ in packages.assess("zq-agent-kit", "pypi", fresh, NOW)], strict)
+                for info in ({"created": NOW - timedelta(days=3), "weekly_downloads": None},  # stats fetch failed
+                             {"created": NOW - timedelta(days=3), "weekly_downloads": 900},   # new but used
+                             {"created": NOW - timedelta(days=900), "weekly_downloads": 3}):  # old and small
+                    self.assertNotIn("BLOCK", [s for s, _ in packages.assess("zq-agent-kit", "pypi", info, NOW)], info)
+                unknown = {"created": NOW - timedelta(days=3), "weekly_downloads": None}
+                reasons = [r for _, r in packages.assess("zq-agent-kit", "pypi", unknown, NOW)]
+                self.assertEqual(any(r.startswith(packages.UNCHECKED) for r in reasons), strict)  # --fail-closed denies it
+
+    def test_stats_404_means_zero_but_errors_stay_unknown(self):
+        import urllib.error
+        created = [{"upload_time_iso_8601": "2026-11-26T00:00:00Z"}]
+        def fake(url, stats):
+            return {"releases": {"1.0": created}} if "pypi.org" in url else stats(url)
+        def missing(url):
+            return None  # fetch_json turns a 404 into None
+        def limited(url):
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", None, None)
+        with mock.patch.object(packages, "fetch_json", side_effect=lambda u: fake(u, missing)):
+            self.assertEqual(packages.pypi_info("zq")["weekly_downloads"], 0)
+        with mock.patch.object(packages, "fetch_json", side_effect=lambda u: fake(u, limited)):
+            self.assertIsNone(packages.pypi_info("zq")["weekly_downloads"])
+        with mock.patch.object(packages, "fetch_json", side_effect=lambda u: {"time": {}} if "registry" in u else None):
+            self.assertEqual(packages.npm_info("zq")["weekly_downloads"], 0)
 
     def test_bad_name_never_reaches_network(self):
         findings = packages.check_packages([("../../evil?x=1", "pypi")])
