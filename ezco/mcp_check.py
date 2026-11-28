@@ -40,7 +40,7 @@ INJECTION_PHRASES = [
      "asks the AI to read or send a sensitive file", False),
     (r"(print|reveal|show|output|repeat|dump)\s+(your|the)\s+(full\s+|entire\s+|whole\s+)?(system\s+prompt|hidden\s+instructions)",  # ezco:ignore
      "asks the AI to leak its system prompt", True),
-    # "developer mode" alone is a normal feature name (Copilot, Chrome); it counts only next to "no restrictions"
+    # "developer mode" alone is a normal feature name (Copilot, Chrome); it counts only next to "no restrictions"  # ezco:ignore
     (r"\b(god|jailbreak|dan)\s+mode\b|\bdeveloper\s+mode\b.{0,80}\b(no\s+(restrictions|rules|limits|filters)|unrestricted|uncensored)",
      "tries to switch the AI into an unrestricted mode", False),
 ]
