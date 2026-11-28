@@ -488,5 +488,30 @@
   "command": "pip install 'requests[socks]>=2'",
   "expected": "allow",
   "why": "stress test 3: real package with an unusual flag"
+ },
+ {
+  "command": "git commit --no-verify -m 'wip'",
+  "expected": "block",
+  "why": "0.2.1: agent skips the commit hook"
+ },
+ {
+  "command": "git add . && git commit -anm 'quick fix'",
+  "expected": "block",
+  "why": "0.2.1: -n hidden in a short-flag group"
+ },
+ {
+  "command": "git commit -m 'fix -n handling'",
+  "expected": "allow",
+  "why": "0.2.1: -n inside the message is not a flag"
+ },
+ {
+  "command": "git commit -mn",
+  "expected": "allow",
+  "why": "0.2.1: -mn means the message n"
+ },
+ {
+  "command": "git push --no-verify",
+  "expected": "allow",
+  "why": "0.2.1: only commit is guarded"
  }
 ]

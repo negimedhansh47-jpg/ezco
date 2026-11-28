@@ -54,6 +54,24 @@ class ParseInstall(unittest.TestCase):
         self.assertEqual(check.call_args[0][0], [("x9", "pypi")])
 
 
+class SkipsHooks(unittest.TestCase):
+    def test_no_verify_is_seen(self):
+        q = chr(34)
+        for command in ["git commit --no-verify -m x", "git commit -n -m x", "git commit -anm x", "git commit -nm x",
+                        "git -C repo commit --no-verif -m x", "git -c a=b commit -m x -n", "cd a && git commit -qn",
+                        "bash -c " + q + "git commit --no-verify -m x" + q, "git commit --amend --no-edit -n",
+                        "C:/Git/cmd/git.exe commit -n", "git commit --message=a -n", "git commit --verify --no-verify"]:
+            self.assertTrue(gate.skips_hooks(command), command)
+
+    def test_other_commands_allowed(self):
+        q = chr(34)
+        for command in ["git commit -m x", "git commit -mn", "git commit -m -n", "git commit -m " + q + "-n x" + q,
+                        "git commit --author -n -m x", "git commit -F -n", "git commit -- -n", "git push --no-verify",
+                        "git commit -Sn -m x", "git commit --no-ver -m x", "git commit --no-verify --verify",
+                        "echo git commit -n", "git log -n 3", "git commit -am " + q + "skip -n" + q]:
+            self.assertFalse(gate.skips_hooks(command), command)
+
+
 class AgentHook(unittest.TestCase):
     BLOCK = [{"severity": "BLOCK", "where": "pypi package 'reqeusts'", "reason": "does not exist"}]
 
@@ -72,6 +90,14 @@ class AgentHook(unittest.TestCase):
             self.assertIn("reqeusts", decision["permissionDecisionReason"])
         code, out = self.run_hook("pip install reqeusts", self.BLOCK, "gemini")
         self.assertEqual(json.loads(out)["decision"], "deny")
+
+    def test_no_verify_commit_denied(self):
+        for harness in ("claude", "codex"):
+            code, out = self.run_hook("git commit --no-verify -m wip", [], harness)
+            self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.assertIn("ask the user", json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertEqual(json.loads(self.run_hook("git commit -n -m wip", [], "gemini")[1])["decision"], "deny")
+        self.assertEqual(self.run_hook("git commit -m wip", []), (0, ""))
 
     def test_warn_allows(self):
         code, out = self.run_hook("pip install newpkg", [{"severity": "WARN", "where": "x", "reason": "new"}])

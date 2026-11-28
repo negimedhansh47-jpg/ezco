@@ -37,11 +37,13 @@ If `ezco` isn't found (or Windows blocks `ezco.exe`), use `python -m ezco` inste
 
 **Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to the agent's project settings (`.claude/settings.json`, `.codex/hooks.json` or `.gemini/settings.json`). Before the agent runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked. A fake or typo package gets the command denied, and the agent is told why, so it picks the real package instead. The hook answers with each tool's documented JSON "deny", so the shell's exit-code handling doesn't matter. It runs in PowerShell, sh and bash, not in `cmd.exe` (cmd can't run the `C:/.../python.exe` path the hook uses; Claude Code uses Git Bash or PowerShell, and which shell Codex and Gemini CLI use on Windows is unverified). With 0.1.0, the gate let everything through when Windows PowerShell piped the hook JSON with a byte-order mark and Python's UTF-8 mode was off; fixed from 0.2.0. ezco must be pip-installed, because the hook runs `python -m ezco`. Codex asks you to review and trust a new hook before it runs.
 
+**From 0.2.1 (not released yet):** the gate also denies an agent's `git commit --no-verify` (or `-n`, also inside `-anm`), which would skip the commit hook. The agent is told to fix what the hook found or ask you; if you want the hook skipped, run that commit yourself. It stops the one-flag escape, not a determined agent: `git -c core.hooksPath=...`, deleting the hook, a git alias or a script that commits are not caught.
+
 ## Which agents are covered
 
 | | Claude Code | Codex CLI | Gemini CLI | Cursor | Any other agent |
 |---|---|---|---|---|---|
-| Commit hook (git) | Yes | Yes | Yes | Yes | Yes, if it commits with git and doesn't use `--no-verify` |
+| Commit hook (git) | Yes (from 0.2.1 the install gate also denies `--no-verify`) | Yes (same) | Yes (same) | Yes, unless it uses `--no-verify` | Yes, if it commits with git and doesn't use `--no-verify` |
 | Clone guard: instruction files | `CLAUDE.md` | `AGENTS.md`, `AGENTS.override.md` | `GEMINI.md` | `.cursor/rules/*.mdc`, `.cursorrules`, `AGENTS.md` | Windsurf, Cline, Copilot files |
 | Clone guard: hooks + MCP servers | `.claude/settings.json`, `.mcp.json` | `.codex/hooks.json`, `.codex/config.toml` | `.gemini/settings.json` | `.cursor/hooks.json`, `.cursor/mcp.json` | `.vscode/mcp.json` |
 | Install gate | Yes, **live-tested** (Windows) | Yes, format from Codex docs, **not live-tested** | Yes, format from Gemini docs, tested by piping its hook JSON through PowerShell and sh. Gemini CLI 0.58 loads the hook ("These hooks will be executed"), but a full live run is **not done yet** | **No** (see below) | No |
@@ -135,6 +137,8 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 ## Test results
 
 **Now (0.2.0, Nov 28, 2026):** 127 automated tests. Clone corpus 44 of 47, harness corpus 44 of 44, install-gate corpus 98 of 98. The corpora grew during stress test 3: the added cases (`s3_*`) were written by the session that fixed them, not by an independent agent. The original 70 repo cases score 67 of 70. On 500 real agent files from 7 public repos, 2 were quarantined, both security guides quoting "ignore previous instructions" as an example. Full report: [docs/stress-test-report.md](docs/stress-test-report.md).
+
+**0.2.1 (unreleased):** 130 tests. Install-gate corpus 103 of 103 (5 `--no-verify` cases added by the session that built the rule). Clone and harness corpora unchanged.
 
 **Earlier results (Nov 27, 0.1.0):**
 

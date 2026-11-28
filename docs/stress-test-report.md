@@ -172,7 +172,7 @@ Every command shown on the site, README and video script was rerun.
 
 These would be new kinds of behaviour, not fixes to an existing claim. Medhansh decides.
 
-1. **Gate denies `git commit --no-verify` from an agent.** Today an agent can skip the commit hook with one flag. The cost is a new rule in the gate, and it could annoy people who use the flag on purpose.
+1. **Gate denies `git commit --no-verify` from an agent.** Today an agent can skip the commit hook with one flag. The cost is a new rule in the gate, and it could annoy people who use the flag on purpose. **BUILT 2026-11-28 for 0.2.1 (unreleased), on Medhansh's yes:** `gate.skips_hooks` catches `--no-verify`, its abbreviations down to `--no-veri`, and `-n`, also inside groups like `-anm`. It skips the values of value-taking flags (`-mn` is the message n). `--verify` after it turns the deny off again. Gate corpus 98/98 -> 103/103, clone and harness corpora unchanged (44/47, 44/44), 130 tests. Not caught: `git -c core.hooksPath=...`, git aliases, scripts that commit.
 2. **Gate reads `pip install -r requirements.txt` and `npm install` with no arguments.** Today the gate sees only names typed in the command. A file the agent just wrote is checked only at commit time, which is after the install ran.
 3. **More dependency sections:** Poetry `[tool.poetry.dependencies]`, PEP 735 `[dependency-groups]`, and `package.json` `optionalDependencies` / `peerDependencies`.
 4. **A gate command that works under `cmd.exe`,** if Codex or Gemini CLI turn out to use cmd on Windows. This needs their docs or a live test first.

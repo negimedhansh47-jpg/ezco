@@ -2,7 +2,8 @@
 
 A malicious package can run code the moment it is installed, so catching it at commit
 time is too late. This runs as a pre-shell-command hook (Claude Code, Codex, Gemini CLI)
-on every command the agent wants to run, and answers "deny" with the reason for the agent."""
+on every command the agent wants to run, and answers "deny" with the reason for the agent.
+It also denies `git commit --no-verify`, which would skip the commit hook."""
 
 import json
 import re
@@ -141,6 +142,43 @@ def parse_install(command):
     return found
 
 
+# git commit options that take the next word as their value (so `-m "-n x"` is a message, not -n)
+COMMIT_VALUE_LONG = {"--message", "--file", "--author", "--date", "--reuse-message", "--reedit-message", "--fixup",
+                     "--squash", "--template", "--cleanup", "--trailer", "--pathspec-from-file"}
+NO_VERIFY = ("ezco blocked this commit: --no-verify / -n turns off the commit hooks that check it. Fix what the "
+             "hook reported, or ask the user: if they want the hooks skipped, they run the commit themselves.")
+
+
+def skips_hooks(command):
+    """True if a `git commit` in the shell line turns its hooks off with --no-verify or -n (also inside -anm)."""
+    for words in simple_commands(command):
+        start = match(words, ("git", "commit"))
+        if start is None:
+            continue
+        skip, rest = False, iter(words[start:])
+        for word in rest:
+            flag = word.split("=", 1)[0]
+            if word == "--":
+                break  # pathspecs after this
+            if flag in COMMIT_VALUE_LONG:
+                if "=" not in word:
+                    next(rest, None)
+            elif len(flag) >= 9 and "--no-verify".startswith(flag):
+                skip = True  # git accepts unique abbreviations; --no-ver could still be --no-verbose
+            elif flag == "--verify":
+                skip = False  # the last one wins
+            elif re.match(r"-[^-]", word):
+                for i, letter in enumerate(word[1:]):
+                    skip = skip or letter == "n"
+                    if letter in "mFCctSu":  # takes a value: the rest of the group, or the next word (S/u: attached only)
+                        if i == len(word) - 2 and letter not in "Su":
+                            next(rest, None)
+                        break
+        if skip:
+            return True
+    return False
+
+
 # harness -> (project hook file, event before a tool runs, matcher for its shell tool). From each tool's docs
 # (docs/research-harnesses.md). No Cursor: its docs don't say whether answering "allow" skips the user's own
 # approval prompt, and a gate that auto-approves every command would make Cursor less safe.
@@ -155,7 +193,7 @@ MARK = "ezco agent-hook"
 def agent_hook(stdin=sys.stdin, harness="claude"):
     """Pre-shell-command hook. Answers with JSON on stdout and exit 0, the deny format every supported harness
     documents, so it works whichever shell runs it (exit codes get changed by PowerShell). Never blocks on its own errors."""
-    blocks = []
+    lines = []
     try:
         # Bytes, not text: stdin's text mode uses the locale codepage (cp1252), which turned the BOM Windows
         # PowerShell adds into junk, so the JSON failed to parse and 0.1.0 allowed every install.
@@ -164,16 +202,19 @@ def agent_hook(stdin=sys.stdin, harness="claude"):
         event = json.loads(text.lstrip(chr(0xFEFF)))
         command = event.get("tool_input", {}).get("command", "")
         command = shlex.join(command) if isinstance(command, list) else command  # some harnesses send argv lists
+        if skips_hooks(command):
+            lines.append(NO_VERIFY)
         blocks = [f for f in packages.check_packages(sorted(set(parse_install(command)))) if f["severity"] == "BLOCK"]
+        if blocks:
+            lines += [f"ezco blocked this install: {f['where']}: {f['reason']}" for f in blocks]
+            lines.append("Do not install it. Use the real package name (check pypi.org / npmjs.com), "
+                         "or ask the user before installing anything unknown.")
     except Exception:
         pass
-    if not blocks:
+    if not lines:
         if harness == "gemini":
             print("{}")  # Gemini parses stdout as JSON; its docs allow with {}
         return 0
-    lines = [f"ezco blocked this install: {f['where']}: {f['reason']}" for f in blocks]
-    lines.append("Do not install it. Use the real package name (check pypi.org / npmjs.com), "
-                 "or ask the user before installing anything unknown.")
     reason = "\n".join(lines)
     print(reason, file=sys.stderr)
     if harness == "gemini":
@@ -233,5 +274,5 @@ def install_agent(settings_path=None, harness="claude"):
     settings_path.parent.mkdir(parents=True, exist_ok=True)
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     name = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI"}[harness]
-    print(f"ezco: agent gate on. {name}'s package installs are now checked first ({settings_path})"
+    print(f"ezco: agent gate on. {name}'s package installs are now checked first, and git commit --no-verify is denied ({settings_path})"
           + ("\n  Codex asks you to review and trust new hooks before they run." if harness == "codex" else ""))
