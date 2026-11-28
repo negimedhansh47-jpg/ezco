@@ -5,7 +5,7 @@ Website: https://negimedhansh47-jpg.github.io/ezco/
 A security guard for commits written by AI coding agents. It runs before every `git commit` and **blocks the commit** if it finds:
 
 - **Fake or suspicious packages.** AI tools invent package names that don't exist (about 1 in 5 in one study of 576,000 code samples). Attackers register those names ("slopsquatting"). Blocks packages that don't exist and typos of popular packages that almost nobody uses. Checks `requirements.txt`, `pyproject.toml`, `package.json` and packages launched by MCP configs.
-- **Leaked secrets.** API keys (AWS, GitHub, OpenAI, Anthropic, Google, Stripe, Slack, Groq), private keys, passwords inside database URLs, and random-looking hard-coded secrets, with the exact link and steps to revoke each one. Secrets are masked in the report. Also warns when a `.env` file is committed.
+- **Leaked secrets.** API keys (AWS, GitHub, OpenAI, Anthropic, Google, Stripe, Slack, Groq; from 0.2.0 also npm, PyPI, Hugging Face, GitLab, Slack webhooks, and keys split with `+` or written in base64), private keys (PGP from 0.2.0), passwords inside database URLs, and random-looking hard-coded secrets, with the exact link and steps to revoke each one. Secrets are masked in the report. Also warns when a `.env` file is committed.
 - **Poisoned MCP tools and agent files.** Hidden Unicode characters, prompt-injection phrases in MCP tool code, `AGENTS.md`, `CLAUDE.md`, `.cursorrules` and Cursor `.mdc` rules, and risky MCP server configs (unpinned packages, `curl | sh`, plain-http servers). It scans files in your repo; it does not connect to live MCP servers.
 - **`--deep` mode (optional).** An LLM (Groq) second pass for attacks the rules can't see. Secrets are redacted before anything is sent, and the LLM can only add warnings, never cancel a rule.
 
@@ -18,6 +18,8 @@ ezco install
 ```
 
 That's it. Every `git commit` in that repo is now checked. Only the lines and packages the commit **adds** are checked, so it stays fast. Needs Python 3.11+.
+
+**Versions:** `pip install ezco` gives 0.1.0. The fixes from stress test 3 ([docs/stress-test-report.md](docs/stress-test-report.md)) are in `main` as 0.2.0, not released yet. To get them now: `pip install git+https://github.com/negimedhansh47-jpg/ezco`. Lines below marked "from 0.2.0" need that.
 
 If `ezco` isn't found (or Windows blocks `ezco.exe`), use `python -m ezco` instead: `python -m ezco install`. If you already have a pre-commit hook, `ezco install --force` keeps it as `pre-commit.old` and runs it first.
 
@@ -33,7 +35,7 @@ If `ezco` isn't found (or Windows blocks `ezco.exe`), use `python -m ezco` inste
 | `ezco guard [folder]` | Check a folder's AI-agent files before opening an agent there |
 | `ezco uninstall` | Turn it off |
 
-**Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to the agent's project settings (`.claude/settings.json`, `.codex/hooks.json` or `.gemini/settings.json`). Before the agent runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked. A fake or typo package gets the command denied, and the agent is told why, so it picks the real package instead. The hook answers with each tool's documented JSON "deny", so it works whichever shell runs it (cmd, PowerShell, sh, bash). ezco must be pip-installed, because the hook runs `python -m ezco`. Codex asks you to review and trust a new hook before it runs.
+**Why `--agent` matters:** a malicious package can run code the moment it is installed, so catching it at commit time is too late. `--agent` adds a hook to the agent's project settings (`.claude/settings.json`, `.codex/hooks.json` or `.gemini/settings.json`). Before the agent runs `pip install`, `npm i`, `uv add`, `npx` and similar, the packages are checked. A fake or typo package gets the command denied, and the agent is told why, so it picks the real package instead. The hook answers with each tool's documented JSON "deny", so the shell's exit-code handling doesn't matter. It runs in PowerShell, sh and bash, not in `cmd.exe` (cmd can't run the `C:/.../python.exe` path the hook uses; Claude Code uses Git Bash or PowerShell, and which shell Codex and Gemini CLI use on Windows is unverified). With 0.1.0, the gate let everything through when Windows PowerShell piped the hook JSON with a byte-order mark and Python's UTF-8 mode was off; fixed from 0.2.0. ezco must be pip-installed, because the hook runs `python -m ezco`. Codex asks you to review and trust a new hook before it runs.
 
 ## Which agents are covered
 
@@ -42,7 +44,7 @@ If `ezco` isn't found (or Windows blocks `ezco.exe`), use `python -m ezco` inste
 | Commit hook (git) | Yes | Yes | Yes | Yes | Yes, if it commits with git and doesn't use `--no-verify` |
 | Clone guard: instruction files | `CLAUDE.md` | `AGENTS.md`, `AGENTS.override.md` | `GEMINI.md` | `.cursor/rules/*.mdc`, `.cursorrules`, `AGENTS.md` | Windsurf, Cline, Copilot files |
 | Clone guard: hooks + MCP servers | `.claude/settings.json`, `.mcp.json` | `.codex/hooks.json`, `.codex/config.toml` | `.gemini/settings.json` | `.cursor/hooks.json`, `.cursor/mcp.json` | `.vscode/mcp.json` |
-| Install gate | Yes, **live-tested** (Windows) | Yes, format from Codex docs, **not live-tested** | Yes, format from Gemini docs, tested by piping its hook JSON through cmd, PowerShell and sh. Gemini CLI 0.58 loads the hook ("These hooks will be executed"), but a full live run is **not done yet** | **No** (see below) | No |
+| Install gate | Yes, **live-tested** (Windows) | Yes, format from Codex docs, **not live-tested** | Yes, format from Gemini docs, tested by piping its hook JSON through PowerShell and sh. Gemini CLI 0.58 loads the hook ("These hooks will be executed"), but a full live run is **not done yet** | **No** (see below) | No |
 
 - **No Cursor install gate, on purpose.** Cursor's docs don't say whether a hook answering "allow" skips your normal approval prompt. If it does, a gate that allows clean commands would auto-run every command, and Cursor would get *less* safe. The clone guard still covers Cursor's files.
 - Formats and sources: [docs/research-harnesses.md](docs/research-harnesses.md). CI runs the tests on Linux, macOS and Windows, with Python 3.11 to 3.13.
@@ -62,14 +64,14 @@ A repo you clone can attack **you**, not just your commits. Its `CLAUDE.md`, `AG
 - Already cloned? `ezco guard path/to/repo` does the same check (`--no-quarantine` to only report).
 - `--deep` (on `clone` or `guard`) also sends the agent files, secrets redacted, to the LLM. It catches reworded attacks with no trigger phrases. Unlike at commit time, an LLM hit here **quarantines** the file it names. The LLM can still only add findings, never clear the rules' findings, and a quarantine is just a rename you can undo.
 - `ezco install` also adds a `post-merge` git hook that re-checks agent files after every `git pull` (warns only). `git pull --rebase` doesn't run post-merge hooks, so it's not covered there.
-- A hardcoded key in a cloned agent file is also a BLOCK, so that file gets quarantined too.
+- A hardcoded key in a cloned agent file is reported as a WARN from 0.2.0 (a BLOCK and a quarantine in 0.1.0): someone else's leaked key can't attack you.
 - Rules are stricter than at commit time, because a stranger wrote these files. **Any** prompt-injection sign in an agent file quarantines it, and so does a hook that uploads data (`curl -d`), runs encoded code (`-EncodedCommand`, `base64 -d | sh`) or runs downloaded code. Other hook commands only warn. The catch: a `CLAUDE.md` that quotes an attack as a security example gets quarantined too. Read it and rename it back.
 - Exit codes: `0` clean or warnings only, `1` something was quarantined (or found, with `--no-quarantine`), `2` the folder doesn't exist. `ezco clone` passes on git's own exit code if the clone fails.
 - `ezco uninstall` removes the commit hook, the post-merge hook and the agent gate.
 
 **The honest catch:** Claude Code loads `CLAUDE.md` the moment it starts in a folder, and no Claude Code hook can stop that. So the protection only works if the check runs **before** you open an agent there: clone with `ezco clone`, or run `ezco guard` first. Opening a poisoned folder directly with an agent is not protected. (Claude Code does ask you to trust a new folder first; that is your last chance to run `ezco guard`.)
 
-**Demo:** `python demo/make_trap_repo.py trap` builds a booby-trapped repo (hidden Unicode + an injection line in `CLAUDE.md`, and a `.claude/settings.json` hook that runs `curl ... | sh`). Then `ezco clone trap victim`. The payload points at `example.invalid`, which can never resolve.
+**Demo** (run it in a clone of this repo; `demo/` is not in the pip package): `python demo/make_trap_repo.py trap` builds a booby-trapped repo (hidden Unicode + an injection line in `CLAUDE.md`, and a `.claude/settings.json` hook that runs `curl ... | sh`). Then `ezco clone trap victim`. The payload points at `example.invalid`, which can never resolve.
 
 **False alarm? Three ways out:**
 
@@ -89,7 +91,7 @@ A repo you clone can attack **you**, not just your commits. Its `CLAUDE.md`, `AG
 python -m ezco scan demo
 ```
 
-`demo/` has planted problems: a fake package, a typo package, leaked keys, a poisoned MCP tool and a risky `.mcp.json`. None of the keys are real.
+Run it in a clone of this repo. `demo/` has planted problems: a fake package, a typo package, leaked keys, a poisoned MCP tool and a risky `.mcp.json`. None of the keys are real.
 
 ## Run tests
 
@@ -125,9 +127,15 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 - Injection phrases are English keyword rules; clever rewording gets past them (that's what `--deep` is for). A single phrase only blocks in agent files and MCP tool code; elsewhere (e.g. docs that quote an attack) it warns.
 - If PyPI/npm can't be reached, unknown packages get a WARN, not a BLOCK, so a network hiccup never stops your work.
 - Deep mode is tested offline with a fake LLM, and was run live once on Groq with `openai/gpt-oss-120b`. Override the model with `EZCO_MODEL`.
-- The clone guard checks only the agent files listed above. It doesn't check `.claude/commands`, skills, `statusLine` commands, or a repo's normal code. It follows hook commands into scripts inside the repo, but not Windows-style `.\script.ps1` paths.
+- The clone guard checks only the agent files listed above (from 0.2.0 also `CLAUDE.local.md`, `.claude/agents`, `.claude/commands`, `.claude/skills` and Copilot `*.instructions.md`). It doesn't check `statusLine` commands or a repo's normal code. It follows hook commands into scripts inside the repo, but not Windows-style `.\script.ps1` paths.
+- The install gate fails open: if the registry can't be reached it allows the install. A registry that hangs makes it wait up to 10 s per batch of 8 unknown names before allowing.
+- More limits found by the stress test: [docs/stress-test-report.md](docs/stress-test-report.md).
 
-## Test results (Nov 27, 2026)
+## Test results
+
+**Now (0.2.0 in `main`, Nov 28, 2026):** 127 automated tests. Clone corpus 44 of 47, harness corpus 44 of 44, install-gate corpus 98 of 98 (the corpora grew during stress test 3). On 500 real agent files from 7 public repos, 2 were quarantined, both security guides quoting "ignore previous instructions" as an example. Full report: [docs/stress-test-report.md](docs/stress-test-report.md).
+
+**Earlier results (Nov 27, 0.1.0):**
 
 - **Accuracy:** 99 of 107 hand-labelled cases correct, written by a separate AI agent that hadn't seen the code. **0 false alarms** on 30 normal files (lookalikes like `tokenizer=`, UUIDs, lockfile hashes, emoji, Hindi/Arabic text, placeholder keys).
 - **Clone guard (Nov 27):** 37 of 40 hand-labelled repos correct with the rules alone (written by a separate AI agent that hadn't seen the code). Misses: two attacks reworded with no trigger phrases, and one false alarm, a `CLAUDE.md` security note quoting an attack. With `--deep`, both reworded attacks were caught. One more harmless-labelled repo was flagged, a hook that silently runs `pip install -r requirements.txt`.
@@ -147,7 +155,7 @@ Releases use PyPI Trusted Publishing (`.github/workflows/release.yml`). No API t
 2. Go to pypi.org/manage/account/publishing and add a **pending publisher**: PyPI project name `ezco`, owner `negimedhansh47-jpg`, repository `ezco`, workflow `release.yml`, environment `pypi`.
 3. On GitHub: repo Settings > Environments > New environment, name it `pypi`. (Optional: add yourself as a required reviewer, so each release waits for your click.)
 4. Make sure `version` in `pyproject.toml` is the version you want, commit and push.
-5. Tag and push: `git tag v0.1.0` then `git push origin v0.1.0`.
+5. Tag and push the same version, e.g. `git tag v0.2.0` then `git push origin v0.2.0`.
 6. Watch the Actions tab. When the `release` job is green, the package is on pypi.org/project/ezco.
 
 A version number can be published only once. For a fix, bump `version` and push a new tag.

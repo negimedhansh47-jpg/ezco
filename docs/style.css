@@ -260,7 +260,7 @@ p code { font-size: 0.88em; padding: 0.1em 0.4em; border-radius: 6px; background
   content: ""; position: absolute; inset: 0; opacity: 0.12;
   background-image: repeating-linear-gradient(-55deg, var(--on-amber) 0 2px, transparent 2px 22px);
 }
-.agents__inner { position: relative; max-width: var(--max); margin: 0 auto; display: grid; gap: var(--s7); }
+.agents__inner { position: relative; max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
 
 .agents .section-title { color: var(--on-amber); }
 .table-card {

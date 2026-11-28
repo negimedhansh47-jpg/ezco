@@ -1,7 +1,9 @@
 # Demo video script (3:00)
 
-Setup before recording: a fresh empty folder, a big terminal font, ezco pip-installed.
-Use `python -m ezco` if `ezco.exe` is blocked on your machine. All output below is real, captured Nov 28, 2026.
+Setup before recording: a big terminal font, ezco 0.2.0 installed (`pip install git+https://github.com/negimedhansh47-jpg/ezco` until 0.2.0 is on PyPI). Run the clone beat inside a clone of the ezco repo (`demo/` is not in the pip package). Run the commit beat in a fresh folder after `git init`.
+Use `python -m ezco` if `ezco.exe` is blocked on your machine. All output below is real, captured Nov 28, 2026 (re-checked against 0.2.0).
+
+**Warning, Windows PowerShell 5.1:** `echo x > requirements.txt` writes UTF-16 there. ezco 0.1.0 can't read that, so the commit beat goes through with "2 warning(s), nothing blocking" instead of being blocked. 0.2.0 blocks it correctly. With 0.1.0, write the file with `Set-Content requirements.txt reqeusts-toolbeltz -Encoding ascii`, or use PowerShell 7 or Git Bash.
 
 ---
 
@@ -80,6 +82,8 @@ ezco blocked this install: pypi package 'reqeusts-toolbeltz': does not exist on 
 
 **Type:**
 ```
+git init demo-commit
+cd demo-commit
 ezco install
 echo reqeusts-toolbeltz > requirements.txt
 git add .
@@ -105,5 +109,5 @@ Commit blocked.
 
 **Say:**
 > Zero dependencies. Tested on Windows, Mac and Linux in CI.
-> Ninety-nine of a hundred and seven test cases right, zero false alarms on real files.
+> I attacked my own tool and fixed every hole I found. A hundred and twenty-seven tests. Ninety-eight of ninety-eight install commands judged right.
 > Honest limit: it only protects you if it runs before you open the agent. Open a poisoned folder directly, and it can't help.

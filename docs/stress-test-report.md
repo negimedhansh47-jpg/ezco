@@ -134,7 +134,8 @@ Run with `PYTHONIOENCODING` and `PYTHONUTF8` removed, the way a default Windows 
 | E13 | 20,000 random shell strings through the gate parser | 0 exceptions | unchanged |
 | E14 | Gate hook command run by `cmd.exe` | `'C:' is not recognized`: cmd reads `C:/...` as a switch | known limit. Claude Code uses Git Bash or PowerShell; Codex and Gemini CLI on Windows are unverified |
 | E15 | Malformed `.mcp.json` / `settings.json` in a clone (`null`, strings and lists where objects belong) | no crash; reported clean, since none of these shapes match a documented hook or server format (not tested in the agents themselves) | unchanged |
+| E16 | `ezco scan D:\folder` while the current folder is on `C:` (found by CI: the Windows runner checks out on D:) | crash: `ValueError: path is on mount 'C:', start on mount 'D:'` | scanned, full paths shown |
 
-**Tests:** 6 new (`tests/test_stress3.py`, class `Part4`). All 6 fail on 34ddd59 and pass now. 126 tests, 2 skipped on Windows.
+**Tests:** 7 new (`tests/test_stress3.py`, class `Part4`). All 7 fail on 34ddd59 and pass now. 127 tests, 2 skipped on Windows.
 
 **Score:** corpus unchanged at clone 44/47, harness 44/44, gate 98/98.

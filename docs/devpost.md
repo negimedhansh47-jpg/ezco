@@ -17,7 +17,7 @@ AI coding agents now write code, install packages and read every file in a repo.
 
 ## How we built it
 
-Plain Python 3.11+, standard library only, zero dependencies. Package checks use the public PyPI and npm registry APIs plus top-5,000 popular-package lists for typo detection (edit distance). Secrets and prompt injection are regex and keyword rules. The agent gate uses each harness's documented hook JSON, so it works in cmd, PowerShell, sh and bash. Tests run in GitHub Actions on Linux, macOS and Windows with Python 3.11 to 3.13. Built solo with Claude Code.
+Plain Python 3.11+, standard library only, zero dependencies. Package checks use the public PyPI and npm registry APIs plus top-5,000 popular-package lists for typo detection (edit distance). Secrets and prompt injection are regex and keyword rules. The agent gate answers with each harness's documented hook JSON, so PowerShell's exit-code handling can't break it. Tests run in GitHub Actions on Linux, macOS and Windows with Python 3.11 to 3.13. Built solo with Claude Code.
 
 ## Challenges we ran into
 
@@ -29,13 +29,12 @@ Plain Python 3.11+, standard library only, zero dependencies. Package checks use
 
 ## Accomplishments that we're proud of
 
-- 99 of 107 hand-labelled commit cases correct, 0 false alarms on 30 normal files.
-- Clone guard: 37 of 40 hand-labelled repos correct with rules alone; with `--deep`, both reworded attacks were caught.
-- Cursor / Codex / Gemini files: 30 of 30 correct; 0 false alarms on 102 real config files from public GitHub repos.
-- 0 false alarms on 271 real agent files (awesome-cursorrules, openai/codex, anthropics/claude-code, langfuse).
-- Install gate: 40 of 40 commands correct. Live-tested inside Claude Code on Windows.
-- 98 automated tests, green on 9 CI jobs.
-- Published on PyPI: `pip install ezco`.
+- A hostile stress test of my own tool found 31 ways to sneak an install past the gate (`sudo pip`, `bash -c "..."`, Windows paths), a check that could freeze on a 1 MB hook, 11 secret formats it missed, and a gate that let everything through when Windows PowerShell piped its input. All fixed, each with a test: [docs/stress-test-report.md](https://github.com/negimedhansh47-jpg/ezco/blob/main/docs/stress-test-report.md).
+- Clone guard: 44 of 47 hand-labelled repos correct with rules alone. Cursor / Codex / Gemini config files: 44 of 44.
+- Install gate: 98 of 98 commands correct. Live-tested inside Claude Code on Windows.
+- 2 of 500 real agent files from 7 public repos quarantined, both security guides that quote an attack.
+- 127 automated tests, green on 9 CI jobs (Linux, macOS, Windows).
+- Published on PyPI: `pip install ezco` (0.1.0; the stress-test fixes are 0.2.0 in `main`).
 
 Test sets were written by a separate AI agent that hadn't seen the code.
 
