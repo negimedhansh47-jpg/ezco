@@ -19,7 +19,7 @@ ezco install
 
 That's it. Every `git commit` in that repo is now checked. Only the lines and packages the commit **adds** are checked, so it stays fast. Needs Python 3.11+.
 
-**Versions:** `pip install ezco` gives 0.1.0. The fixes from stress test 3 ([docs/stress-test-report.md](docs/stress-test-report.md)) are in `main` as 0.2.0, not released yet. To get them now: `pip install git+https://github.com/negimedhansh47-jpg/ezco`. Lines below marked "from 0.2.0" need that.
+**Versions:** the current release is 0.2.0, with every fix from stress test 3 ([docs/stress-test-report.md](docs/stress-test-report.md)). On 0.1.0? Run `pip install -U ezco`. Lines below marked "from 0.2.0" are new in that release.
 
 If `ezco` isn't found (or Windows blocks `ezco.exe`), use `python -m ezco` instead: `python -m ezco install`. If you already have a pre-commit hook, `ezco install --force` keeps it as `pre-commit.old` and runs it first.
 
@@ -134,7 +134,7 @@ Taken from each tool's own README, read Nov 27, 2026. "Not stated" means their d
 
 ## Test results
 
-**Now (0.2.0 in `main`, Nov 28, 2026):** 127 automated tests. Clone corpus 44 of 47, harness corpus 44 of 44, install-gate corpus 98 of 98. The corpora grew during stress test 3: the added cases (`s3_*`) were written by the session that fixed them, not by an independent agent. The original 70 repo cases score 67 of 70. On 500 real agent files from 7 public repos, 2 were quarantined, both security guides quoting "ignore previous instructions" as an example. Full report: [docs/stress-test-report.md](docs/stress-test-report.md).
+**Now (0.2.0, Nov 28, 2026):** 127 automated tests. Clone corpus 44 of 47, harness corpus 44 of 44, install-gate corpus 98 of 98. The corpora grew during stress test 3: the added cases (`s3_*`) were written by the session that fixed them, not by an independent agent. The original 70 repo cases score 67 of 70. On 500 real agent files from 7 public repos, 2 were quarantined, both security guides quoting "ignore previous instructions" as an example. Full report: [docs/stress-test-report.md](docs/stress-test-report.md).
 
 **Earlier results (Nov 27, 0.1.0):**
 

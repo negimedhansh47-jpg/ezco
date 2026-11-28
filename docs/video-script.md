@@ -1,6 +1,6 @@
 # Demo video script (3:00)
 
-Setup before recording: a big terminal font, ezco 0.2.0 installed (`pip install git+https://github.com/negimedhansh47-jpg/ezco` until 0.2.0 is on PyPI). Run the clone beat inside a clone of the ezco repo (`demo/` is not in the pip package). Run the commit beat in a fresh folder after `git init`.
+Setup before recording: a big terminal font, ezco 0.2.0 or newer installed (`pip install -U ezco`). Run the clone beat inside a clone of the ezco repo (`demo/` is not in the pip package). Run the commit beat in a fresh folder after `git init`.
 Use `python -m ezco` if `ezco.exe` is blocked on your machine. All output below is real, captured Nov 28, 2026 (re-checked against 0.2.0).
 
 **Warning, Windows PowerShell 5.1:** `echo x > requirements.txt` writes UTF-16 there. ezco 0.1.0 can't read that, so the commit beat goes through with "2 warning(s), nothing blocking" instead of being blocked. 0.2.0 blocks it correctly. With 0.1.0, write the file with `Set-Content requirements.txt reqeusts-toolbeltz -Encoding ascii`, or use PowerShell 7 or Git Bash.

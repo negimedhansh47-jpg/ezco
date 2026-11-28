@@ -1,6 +1,6 @@
 # ezco stress test 3 (2026-11-28)
 
-Hostile review of ezco 0.1.0 (PyPI) and its site. Every fix below is **in main, unreleased** until a new version is tagged.
+Hostile review of ezco 0.1.0 (PyPI) and its site. Every fix below shipped in **ezco 0.2.0** (PyPI, Nov 28, 2026).
 
 Baseline before any change: 98 tests, corpus clone 37/40, harness 30/30, install gate 40/40.
 
@@ -188,4 +188,4 @@ These would be new kinds of behaviour, not fixes to an existing claim. Medhansh 
 - Live gate tests were done only in Claude Code on Windows, on a machine with `PYTHONIOENCODING=utf-8` set, so they could not have shown E1. Whether Claude Code itself sends the hook JSON with a BOM is **unverified**: E1 was shown with a PowerShell pipe. Codex and Gemini CLI are untested live.
 - If Python is installed in a folder with a space (`C:\Program Files\Python312`), the gate's hook command is quoted, and PowerShell can't run a quoted path without `&`: the gate doesn't run there. Checked with one PowerShell command; the usual per-user install (`AppData\Local\Programs\Python`) has no space.
 - Malformed hook or server shapes in a clone are reported clean. Whether an agent would still run them is untested.
-- Everything here is in `main` as 0.2.0. `pip install ezco` still gives 0.1.0 until a `v0.2.0` tag is pushed.
+- Everything here is released as 0.2.0 (`pip install -U ezco`).
