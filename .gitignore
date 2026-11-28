@@ -9,3 +9,4 @@ build/
 CLAUDE.md
 constant-context/
 .claude/
+.hallmark/
