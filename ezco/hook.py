@@ -1,5 +1,6 @@
 """Everything that talks to git: what is staged, and installing the pre-commit hook."""
 
+import codecs
 import fnmatch
 import os
 import re
@@ -42,7 +43,10 @@ def added_lines():
     for line in diff.splitlines():
         if line.startswith("+++ "):
             # git adds a trailing tab when the filename has a space; "+++ /dev/null" = deleted file
-            path = line[6:].rstrip("\t") if line.startswith("+++ b/") else None
+            name = line[4:].rstrip("\t")
+            if name.startswith('"'):  # names with " \ tab or newline come C-quoted: "b/a\"b.env"; 0.1.0 skipped them
+                name = codecs.escape_decode(name[1:-1].encode("utf-8"))[0].decode("utf-8", errors="replace")
+            path = name[2:] if name.startswith("b/") else None
         elif line.startswith("@@"):
             line_number = int(re.search(r"\+(\d+)", line).group(1))
         elif line.startswith("+") and path:

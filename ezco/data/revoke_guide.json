@@ -58,5 +58,30 @@
     "name": "Hard-coded secret",
     "url": "",
     "steps": "If this is real, change it wherever it was issued. Load it from an environment variable or a gitignored .env file instead."
+  },
+  "npm_token": {
+    "name": "npm access token",
+    "url": "https://docs.npmjs.com/revoking-access-tokens",
+    "steps": "Revoke it on npmjs.com (Access Tokens), then check your packages' recent versions for anything you didn't publish."
+  },
+  "pypi_token": {
+    "name": "PyPI API token",
+    "url": "https://pypi.org/manage/account/token/",
+    "steps": "Remove the token under Account settings > API tokens, then check your projects' release history."
+  },
+  "huggingface_token": {
+    "name": "Hugging Face token",
+    "url": "https://huggingface.co/settings/tokens",
+    "steps": "Invalidate or delete the token, then create a new one with only the access you need."
+  },
+  "gitlab_token": {
+    "name": "GitLab personal access token",
+    "url": "https://docs.gitlab.com/user/profile/personal_access_tokens/",
+    "steps": "Revoke it under User settings > Access tokens on your GitLab instance, then create a new one with the smallest scopes."
+  },
+  "slack_webhook": {
+    "name": "Slack incoming webhook URL",
+    "url": "https://api.slack.com/apps",
+    "steps": "Open your app > Incoming Webhooks and remove this webhook. Anyone with the URL can post to the channel."
   }
 }

@@ -2,6 +2,7 @@
 `ezco hook` is what git runs before each commit."""
 
 import argparse
+import importlib.metadata
 import os
 import re
 import sys
@@ -59,9 +60,13 @@ def scan(paths):
     findings, deps, review = [], [], []
     for path in walk(paths, hook.ignore_patterns()):
         try:
-            text = Path(path).read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue  # binary or unreadable file
+            data = Path(path).read_bytes()
+        except OSError:
+            continue  # unreadable file
+        if b"\0" in data[:8000]:
+            continue  # binary (git's own test); decoding it would invent "hidden Unicode" out of random bytes
+        # errors="replace": one cp1252 byte used to make the whole file "binary" and hide the keys in it
+        text = data.decode("utf-8", errors="replace")
         findings += text_checks(list(enumerate(text.splitlines(), start=1)), path, text)  # list: both checks read it
         deps += dependencies_in(path, text)
         if mcp_check.is_mcp_config(path):
@@ -120,9 +125,18 @@ def print_report(findings, notes, in_hook):
               "  - skip the check once: git commit --no-verify")
 
 
+def version():
+    try:
+        return importlib.metadata.version("ezco")
+    except importlib.metadata.PackageNotFoundError:
+        return "unknown (not installed)"
+
+
 def main(argv=None):
-    sys.stdout.reconfigure(errors="backslashreplace")  # odd filenames must never crash the report
-    parser = argparse.ArgumentParser(prog="ezco", description="Security guard for AI-written commits")
+    if hasattr(sys.stdout, "reconfigure"):  # not there when stdout is redirected to a StringIO
+        sys.stdout.reconfigure(errors="backslashreplace")  # odd filenames must never crash the report
+    parser = argparse.ArgumentParser(prog="ezco", description="Guards AI coding agents at clone, install and commit time")
+    parser.add_argument("--version", action="version", version=f"ezco {version()}")
     # metavar + no help= on `hook`/`agent-hook`: git and Claude Code run those, people don't, so --help hides them
     sub = parser.add_subparsers(dest="command", required=True, metavar="{scan,install,uninstall,clone,guard}")
     scan_cmd = sub.add_parser("scan", help="scan files or folders now")
@@ -169,6 +183,10 @@ def main(argv=None):
         return hook.uninstall() or 0
 
     in_hook = args.command == "hook"
+    missing = [] if in_hook else [p for p in args.paths if not os.path.exists(p)]
+    if missing:
+        print(f"ezco: no such file or folder: {', '.join(missing)}")  # 0.1.0 said "all clear" here
+        return 2
     findings, deps, review_text = staged() if in_hook else scan(args.paths)
     findings += packages.check_packages(sorted(set(deps)))
     notes = []

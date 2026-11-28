@@ -38,10 +38,11 @@ def post_json(url, payload, api_key):
 def key_from_env_file(path=".env"):
     """GROQ_API_KEY from a .env file in the current folder, or None. Never printed."""
     try:
-        for line in open(path, encoding="utf-8-sig"):
-            name, _, value = line.strip().removeprefix("export ").partition("=")
-            if name.strip() == "GROQ_API_KEY" and value.strip():
-                return value.strip().strip("\"'")
+        with open(path, encoding="utf-8-sig") as f:
+            for line in f:
+                name, _, value = line.strip().removeprefix("export ").partition("=")
+                if name.strip() == "GROQ_API_KEY" and value.strip():
+                    return value.strip().strip("\"'")
     except OSError:
         return None
 
@@ -59,7 +60,10 @@ def review(code_text, post=post_json, env_file=".env"):
         answer = post(API_URL, payload, api_key)["choices"][0]["message"]["content"]
         items = json.loads(re.search(r"\[.*\]", answer, re.DOTALL).group())
     except Exception as error:  # network trouble or a non-JSON answer: report it, never block
-        return [], f"deep mode failed ({type(error).__name__}); rule-based results above still apply"
+        why = {401: "GROQ_API_KEY was rejected (401): check or replace the key",
+               403: "Groq refused the request (403)", 429: "Groq rate limit hit (429): wait a minute and retry"}.get(
+            getattr(error, "code", None), f"{type(error).__name__} {getattr(error, 'code', '') or ''}".strip())
+        return [], f"deep mode failed ({why}); rule-based results above still apply"
     findings = [{"severity": "WARN", "where": str(item.get("where", "?")),
                  "reason": "[deep] " + str(item.get("reason", ""))[:300]}
                 for item in items if isinstance(item, dict)]
