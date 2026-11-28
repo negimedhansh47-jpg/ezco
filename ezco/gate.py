@@ -5,6 +5,7 @@ time is too late. This runs as a pre-shell-command hook (Claude Code, Codex, Gem
 on every command the agent wants to run, and answers "deny" with the reason for the agent.
 It also denies `git commit --no-verify`, which would skip the commit hook."""
 
+import itertools
 import json
 import re
 import shlex
@@ -92,35 +93,44 @@ def real_opener(before):
     return "#" not in before and (quote is None or quote == chr(34) and "$(" in before)
 
 
-def blank_bodies(text):
-    """Blank heredoc and here-string bodies: they are text (a commit message, a file), not commands, and an
-    apostrophe in them must not open a quote. Kept when a shell reads them (bash <<EOF, cat <<EOF | sh, '@ | iex),
-    and lines with $( or a backtick are kept (quotes removed) where the body runs them: <<EOF and @"."""
+RUNS_TEXT = SHELLS | {"eval", "source", "."}
+
+
+def dequote_bodies(text):
+    """Remove the quote marks from heredoc and here-string bodies, so an apostrophe (don't) can't open a quote that
+    hides or invents commands. The lines are still read one by one, as in 0.2.0 (a body may be a script that runs:
+    cat > i.sh, ssh host, source). A body inside a quote left open (git commit -m @' or -m "$(cat <<EOF) stays one
+    argument, and its lines are also copied after that quote closes when they may run: a shell, eval, source or
+    iex on the first or closing line, a $x = assignment, or $( and backtick lines in <<EOF and @" bodies."""
     lines, i = text.splitlines(), 0
     if len(lines) > 2000:
         return text  # shortcut: the terminator search is quadratic on a crafted command, upgrade if it matters
-    shell = lambda line: any(Path(w).stem.lower() in SHELLS for w in re.split(r"[\s;|&()]+", line))
+    runs = lambda line: any(w == "." or Path(w).stem.lower() in RUNS_TEXT for w in re.split(r"[\s;|&()]+", line))
     while i < len(lines):
         line, ends = lines[i], []
-        for m in HEREDOC.finditer(line):
+        # real_opener rescans the line per <<, so at most 20 per line and none on huge lines (stays fast)
+        for m in itertools.islice(HEREDOC.finditer(line if len(line) <= 20000 else ""), 20):
             if real_opener(line[:m.start()]):
-                ends.append((lambda s, w=m[3], tabs=m[1]: (s.lstrip("\t") if tabs else s) == w, not m[2], False))
+                ends.append((lambda s, w=m[3], tabs=m[1]: (s.lstrip("\t") if tabs else s) == w, not m[2]))
         tail = line.rstrip()
         if tail[-2:] in ("@'", "@" + chr(34)) and real_opener(tail[:-2]):
-            ends.append((lambda s, q=tail[-1]: s.startswith(q + "@"), tail[-1] == chr(34), True))
-        j = i + 1
-        for is_end, expands, here_string in ends:
+            ends.append((lambda s, q=tail[-1]: s.startswith(q + "@"), tail[-1] == chr(34)))
+        wrapped, j, copies = open_quote(line) is not None, i + 1, []
+        for is_end, expands in ends:
             k = next((k for k in range(j, len(lines)) if is_end(lines[k])), None)
             if k is None:
                 break  # never ends: read the lines as before
-            if shell(line) or shell(lines[k]):  # a shell runs the body: it is commands
-                if here_string:  # drop the quotes, or the open quote would make the body one word
-                    lines[i], lines[k] = tail[:-1], lines[k][1:]
-                break
-            # kept lines go after the closing line, so an @" quote doesn't make them part of one word
-            kept = [re.sub("['" + chr(34) + "]", "", s) for s in lines[j:k] if expands and ("$(" in s or "`" in s)]
-            lines[j:k + 1] = [""] * (k - j) + [lines[k]] + kept
-            j = k + 1 + len(kept)
+            lines[j:k] = [re.sub("['" + chr(34) + "]", "", s) for s in lines[j:k]]
+            run = runs(line) or runs(lines[k]) or re.match(r"\s*\$?\w+\s*=", line)
+            copies += [s for s in lines[j:k] if wrapped and (run or expands and ("$(" in s or "`" in s))]
+            j = k + 1
+        if copies:  # after the line that closes the quote, so they are read as commands of their own
+            n, quote = i, open_quote(line)
+            while quote and n + 1 < len(lines):
+                n += 1
+                quote = open_quote(lines[n], quote)
+            lines[n + 1:n + 1] = copies
+            j = max(j, n + 1 + len(copies))
         i = j
     return "\n".join(lines)
 
@@ -142,7 +152,7 @@ def logical_lines(text):
 def simple_commands(text, depth=0):
     """Yield the words of every simple command in a shell line: split at ; && || | & ( ) $( ` and newlines,
     with wrappers (sudo, env A=1, &) removed and `bash -c "..."` style strings opened up (3 levels at most)."""
-    text = blank_bodies(text)  # first: a body line ending in \ must not swallow its terminator
+    text = dequote_bodies(text)  # first: a body line ending in \ must not swallow its terminator
     # line continuation: bash \ and PowerShell `, after a space so a path like C:\dir\ at a line end stays a path
     text = re.sub(r"(?<=\s)[\\`]\r?\n", " ", text)
     # Windows paths: posix shlex would eat the backslashes in C:\Python\python.exe

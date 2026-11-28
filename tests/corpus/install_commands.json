@@ -568,5 +568,35 @@
   "command": "@'\npip install ezco-fake-pkg-zq1\n'@ | iex",
   "expected": "block",
   "why": "0.2.1: here-string run by iex"
+ },
+ {
+  "command": "cat > i.sh <<'EOF'\npip install ezco-fake-pkg-zq1\nEOF\nbash i.sh",
+  "expected": "block",
+  "why": "0.2.1: heredoc writes a script that runs next"
+ },
+ {
+  "command": "ssh host <<'EOF'\npip install ezco-fake-pkg-zq1\nEOF",
+  "expected": "block",
+  "why": "0.2.1: heredoc run on another machine"
+ },
+ {
+  "command": "eval \"$(cat <<'EOF'\npip install ezco-fake-pkg-zq1\nEOF\n)\"",
+  "expected": "block",
+  "why": "0.2.1: eval of a quoted heredoc"
+ },
+ {
+  "command": "cat <<'EOF' |\npip install ezco-fake-pkg-zq1\nEOF\nsh",
+  "expected": "block",
+  "why": "0.2.1: pipe to a shell after the body"
+ },
+ {
+  "command": "$c = @'\npip install ezco-fake-pkg-zq1\n'@\niex $c",
+  "expected": "block",
+  "why": "0.2.1: here-string saved, then run"
+ },
+ {
+  "command": "git commit -m @'\nwip\n'@ -n; pwsh -File post.ps1",
+  "expected": "block",
+  "why": "0.2.1: -n after a here-string, shell on the closing line"
  }
 ]

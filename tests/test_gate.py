@@ -131,18 +131,23 @@ class SkipsHooks(unittest.TestCase):
         q, s, bt = chr(34), chr(39), chr(96)
         self.assertTrue(gate.skips_hooks("git commit -m @" + s + "\nFix: don" + s + "t crash\n" + s + "@ --no-verify"))
         self.assertFalse(gate.skips_hooks("git commit -m @" + s + "\ndon" + s + "t\ngit commit -n\n" + s + "@"))
-        self.assertFalse(gate.skips_hooks("git commit -F - <<EOF\ndon" + s + "t\ngit commit -n\nEOF"))
         self.assertTrue(gate.skips_hooks("git commit -m @" + q + "\nit" + s + "s $(date)\n" + q + "@ --no-verify"))
+        self.assertTrue(gate.skips_hooks("git commit -m @" + s + "\nwip\n" + s + "@ -n; pwsh -File post.ps1"))
         two = "cat > a <<" + s + "EOF" + s + "\ndon" + s + "t\nEOF\nnpm i x9\ncat > b <<-EOF\n\tit" + s + "s\n\tEOF"
         self.assertEqual(gate.parse_install(two), [("x9", "npm")])
-        # not blanked: a shell runs the body, the body expands $( or a backtick, or the << is not real syntax
-        for command in ["bash <<" + s + "EOF" + s + "\npip install x9\nEOF", "cat <<EOF | sh\npip install x9\nEOF",
-                        "@" + s + "\npip install x9\n" + s + "@ | iex", "cat <<EOF\n$(pip install x9)\nEOF",
-                        "cat <<EOF\n" + bt + "pip install x9" + bt + "\nEOF", "@" + q + "\n$(pip install x9)\n" + q + "@",
-                        "echo " + q + "<<X" + q + "\npip install x9\nX", "echo a # <<X\npip install x9\nX",
-                        "echo " + s + "user@" + s + "\npip install x9\n" + s + "@", "cat <<X\npip install x9"]:
+        # a body may still run: read line by line unless it sits inside an open quote that nothing runs
+        b = "\npip install x9\n"
+        for command in ["bash <<" + s + "EOF" + s + b + "EOF", "cat <<EOF |" + b + "EOF\nsh", "bash \\\n<<EOF" + b + "EOF",
+                        "source /dev/stdin <<EOF" + b + "EOF", ". /dev/stdin <<EOF" + b + "EOF", "sudo -s <<EOF" + b + "EOF",
+                        "cat > i.sh <<" + s + "EOF" + s + b + "EOF\nbash i.sh", "ssh host <<EOF" + b + "EOF",
+                        "eval " + q + "$(cat <<" + s + "EOF" + s + b + "EOF\n)" + q, "@" + s + b + s + "@ | iex",
+                        "$c = @" + s + b + s + "@\niex $c", "@" + q + "\n$(pip install x9)\n" + q + "@",
+                        "git commit -m " + q + "$(cat <<EOF\n$(pip install x9)\nEOF\n)" + q,
+                        "cat <<EOF\n" + bt + "pip install x9" + bt + "\nEOF", "echo " + q + "$(date) <<X" + q + b + "X",
+                        "echo " + q + "<<X" + q + b + "X", "echo a # <<X" + b + "X", "cat <<X" + b.rstrip(),
+                        "echo " + s + "user@" + s + b + s + "@"]:
             self.assertEqual(gate.parse_install(command), [("x9", "pypi")], command)
-        self.assertEqual(gate.parse_install("cat <<" + s + "EOF" + s + "\n$(pip install x9)\nEOF"), [])  # no expansion
+        self.assertEqual(gate.parse_install("git commit -m @" + s + b + s + "@"), [])  # a message nothing runs
 
 
 class AgentHook(unittest.TestCase):
