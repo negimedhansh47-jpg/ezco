@@ -1,0 +1,77 @@
+# Devpost write-up (paste-ready)
+
+**Name:** commit-warden
+**Track:** AI, Agentic Systems, Cybersecurity, and Dev Tools
+**Tagline:** A security guard for AI coding agents, at clone, install and commit time.
+
+## Inspiration
+
+AI coding agents now write code, install packages and read every file in a repo. That opens three new holes. Agents invent package names that don't exist (about 1 in 5 in one study of 576,000 code samples), and attackers register those names. Agents leak API keys into commits. And a repo you clone can hide instructions for your agent inside `CLAUDE.md` or `AGENTS.md`, or ship a hook that runs a command on your machine. I wanted one small tool that closes all three.
+
+## What it does
+
+- **`warden clone <url>`** clones a repo, then checks its AI-agent files (Claude Code, Codex, Gemini CLI, Cursor, Windsurf, Cline, Copilot) before any agent opens it. Dangerous files are renamed to `.quarantined`, so no agent loads them. Hidden Unicode "tag" characters are decoded, so you see the smuggled message.
+- **`warden install --agent`** adds a hook to Claude Code, Codex or Gemini CLI. When the agent tries `pip install` or `npm i` with a fake or typo package, the command is denied and the agent is told why.
+- **`warden install`** adds a git pre-commit hook. It blocks commits that add fake packages, leaked secrets (with exact revoke steps per key), or poisoned MCP tools and agent files.
+- **`--deep`** (optional) sends redacted code to an LLM on Groq for attacks the rules can't see. The LLM can only add warnings, never cancel a rule.
+
+## How we built it
+
+Plain Python 3.11+, standard library only, zero dependencies. Package checks use the public PyPI and npm registry APIs plus top-5,000 popular-package lists for typo detection (edit distance). Secrets and prompt injection are regex and keyword rules. The agent gate uses each harness's documented hook JSON, so it works in cmd, PowerShell, sh and bash. Tests run in GitHub Actions on Linux, macOS and Windows with Python 3.11 to 3.13. Built solo with Claude Code.
+
+## Challenges we ran into
+
+- **Commit time is too late.** A malicious package runs code the moment it installs. That is why I built the install gate.
+- **PowerShell turned exit code 2 into 1**, so the first gate didn't block anything. Fixed by answering with JSON "deny" instead of relying on exit codes.
+- **No Claude Code hook can stop `CLAUDE.md` loading.** So the clone guard has to run before the agent opens the folder.
+- **Cursor's hook docs don't say if "allow" skips the approval prompt.** A gate there could make Cursor less safe, so I left it out on purpose.
+- **A cloned repo's author writes its ignore files**, so in clone mode `warden:ignore` and `.wardenignore` are not honoured.
+
+## Accomplishments that we're proud of
+
+- 99 of 107 hand-labelled commit cases correct, 0 false alarms on 30 normal files.
+- Clone guard: 37 of 40 hand-labelled repos correct with rules alone; with `--deep`, both reworded attacks were caught.
+- Cursor / Codex / Gemini files: 30 of 30 correct; 0 false alarms on 102 real config files from public GitHub repos.
+- 0 false alarms on 271 real agent files (awesome-cursorrules, openai/codex, anthropics/claude-code, langfuse).
+- Install gate: 40 of 40 commands correct. Live-tested inside Claude Code on Windows.
+- 96 automated tests, green on 9 CI jobs.
+
+Test sets were written by a separate AI agent that hadn't seen the code.
+
+## What we learned
+
+Agent harnesses are a new attack surface, and each one has its own hook format. Reading the official docs carefully mattered more than writing clever rules. Honest limits build more trust than big claims.
+
+## What's next
+
+- Publish to PyPI.
+- Live tests of the gate in Codex and Gemini CLI.
+- A Cursor gate, once Cursor documents what "allow" does.
+
+## Honest limits
+
+Secret and injection rules are patterns; clever rewording gets past them (that's what `--deep` is for). The clone guard only protects you if it runs before you open an agent in the folder.
+
+## Built with
+
+python, git, github-actions, groq, pypi, npm
+
+| Tool / library / API | Type | What it was used for |
+|---|---|---|
+| Claude Code (Anthropic, Claude Opus 5.5) | AI coding assistant | Idea research, planning, writing code and tests with Medhansh |
+| Claude Sonnet and Claude Haiku (Anthropic), run as Claude Code sub-agents | AI testing assistant | Writing independent labelled test sets (commits, cloned repos, install commands), acting as a first-time user to stress-test setup, and reading competitors' docs for the comparison table |
+| Groq API (LLM, default model `openai/gpt-oss-120b`) | AI API | Optional `--deep` mode: second-opinion review of redacted code |
+| Python standard library (`urllib`, `difflib`, `concurrent.futures`, `unittest`, `tomllib`, `shlex`) | Built-in | HTTP calls, lookalike-name matching, parallel lookups, tests, reading Codex TOML configs, splitting hook commands |
+| GitHub Actions (`actions/checkout`, `actions/setup-python`, `pypa/gh-action-pypi-publish`) | CI service | Running the tests and a package build on Linux, macOS and Windows; PyPI release workflow |
+| `build`, `twine` (PyPA) | Packaging tools | Building the package and checking it is valid for PyPI (dev only, not a dependency) |
+| GitHub code search (via `gh` CLI) | Public API | Finding real Cursor/Codex/Gemini config files to check for false alarms |
+| Official docs: Claude Code, Cursor, OpenAI Codex, Gemini CLI | Documentation | Hook and config formats (summarised in `docs/research-harnesses.md`) |
+| PyPI JSON API (`pypi.org/pypi/<name>/json`) | Public API | Checking whether a Python package exists and when it was first released |
+| pypistats.org API | Public API | Recent download counts for Python packages |
+| npm registry (`registry.npmjs.org`) | Public API | Checking whether an npm package exists and when it was created |
+| npm downloads API (`api.npmjs.org`) | Public API | Weekly download counts for npm packages |
+| top-pypi-packages (hugovk) | Public dataset | Top 5,000 PyPI names: skip known-safe packages, spot typo names |
+| npm-high-impact (wooorm, v1.13.0, via jsDelivr) | Public dataset | Top 5,000 npm names by downloads: same use for npm |
+| Google Fonts | Web fonts | Typefaces on the landing page |
+
+Code: https://github.com/negimedhansh47-jpg/commit-warden
