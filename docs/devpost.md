@@ -23,7 +23,7 @@ I couldn't find one tool that covered all three, so I built ezco.
 
 The brand-new-package rule is strict on purpose. It also stops real packages under a month old from small projects, like your own new package. The agent is told to ask you, and you can put names you trust in `~/.ezco-allow`.
 
-ezco is a guardrail against an agent's mistakes, not a wall. An agent that really wants around it can use `git -c core.hooksPath`, delete the hook, or run a script that installs something.
+ezco is a guardrail against an agent's mistakes, not a wall. An agent that really wants to get around it can use `git -c core.hooksPath`, delete the hook, or run a script that installs something.
 
 ## How I built it
 
