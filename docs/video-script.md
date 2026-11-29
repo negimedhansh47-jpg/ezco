@@ -1,7 +1,7 @@
 # Demo video script (3:00)
 
-Setup before recording: a big terminal font, ezco 0.2.0 or newer installed (`pip install -U ezco`). Run the clone beat inside a clone of the ezco repo (`demo/` is not in the pip package). Run the commit beat in a fresh folder after `git init`.
-Use `python -m ezco` if `ezco.exe` is blocked on your machine. All output below is real, captured Nov 28, 2026 (re-checked against 0.2.0).
+Setup before recording: a big terminal font, ezco 0.2.2 installed (`pip install -U ezco`, check with `python -m ezco --version`). Run the clone beat inside a clone of the ezco repo (`demo/` is not in the pip package). Run the commit beat in a fresh folder after `git init`.
+Use `python -m ezco` if `ezco.exe` is blocked on your machine. All output below is real, captured Nov 28, 2026 (clone and commit beats re-checked against 0.2.2 on Nov 29). In the install-gate beat, 0.2.2 adds a second line telling the agent to use the real name or ask you.
 
 **Warning, Windows PowerShell 5.1:** `echo x > requirements.txt` writes UTF-16 there. ezco 0.1.0 can't read that, so the commit beat goes through with "2 warning(s), nothing blocking" instead of being blocked. 0.2.0 blocks it correctly. With 0.1.0, write the file with `Set-Content requirements.txt reqeusts-toolbeltz -Encoding ascii`, or use PowerShell 7 or Git Bash.
 
@@ -111,5 +111,5 @@ Commit blocked.
 
 **Say:**
 > Zero dependencies. Tested on Windows, Mac and Linux in CI.
-> I attacked my own tool and fixed every hole I found. A hundred and twenty-seven tests. Ninety-eight of ninety-eight install commands judged right.
-> Honest limit: it only protects you if it runs before you open the agent. Open a poisoned folder directly, and it can't help.
+> I attacked my own tool and fixed every hole I found. A hundred and forty-four tests. A hundred and twenty of a hundred and twenty install commands judged right. Live-tested inside Claude Code and Gemini CLI.
+> Honest limits: it's a guardrail against an agent's mistakes, not a wall against an agent trying to beat it. And it only protects you if it runs before you open the agent.

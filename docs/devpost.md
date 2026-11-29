@@ -13,7 +13,7 @@ AI coding agents now write code, install packages and read every file in a repo.
 - **`ezco clone <url>`** clones a repo, then checks its AI-agent files (Claude Code, Codex, Gemini CLI, Cursor, Windsurf, Cline, Copilot) before any agent opens it. Dangerous files are renamed to `.quarantined`, so no agent loads them. Hidden Unicode "tag" characters are decoded, so you see the smuggled message.
 - **`ezco install --agent`** adds a hook to Claude Code, Codex or Gemini CLI. When the agent tries `pip install` or `npm i` with a fake package, a typo of a popular one, or a brand-new barely used one (what an attacker's copy of an invented name looks like), the command is denied and the agent is told why. `--fail-closed` also denies installs it couldn't check.
 - **`ezco install`** adds a git pre-commit hook, and the install gate denies an agent's `git commit --no-verify`. It blocks commits that add fake packages, poisoned MCP tools or agent files, or leaked secrets (with exact revoke steps per key).
-- **`--deep`** (optional) sends the code, secrets redacted, to an LLM on Groq (a third-party API) for attacks the rules can't see. The LLM can only add warnings, never cancel a rule.
+- **`--deep`** (optional) sends the code, with the secrets its patterns catch redacted, to an LLM on Groq (a third-party API) for attacks the rules can't see. The LLM can only add warnings, never cancel a rule.
 
 ezco is a guardrail against an agent's mistakes and one-flag escapes, not a hard boundary against an agent that is trying to get around it: `git -c core.hooksPath=... commit`, deleting the hook, or running a script that installs (one already on disk) are not caught.
 
