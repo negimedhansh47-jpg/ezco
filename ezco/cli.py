@@ -94,7 +94,8 @@ def staged():
         if hook.is_ignored(path, ignore):
             continue
         findings += text_checks(lines, path, hook.staged_text(path))
-        review.append(f"### {path}\n" + "\n".join(f"{n}: {t}" for n, t in lines))
+        # redact each line before the "n: " prefix, which stopped the line-start API_KEY=... rule matching
+        review.append(f"### {path}\n" + "\n".join(f"{n}: {leaks.redact(t)}" for n, t in lines))
     for path in hook.staged_files():
         if hook.is_ignored(path, ignore):
             continue

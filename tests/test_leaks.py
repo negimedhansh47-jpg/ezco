@@ -81,6 +81,13 @@ class LeakTests(unittest.TestCase):
         leaks.scan_text("a-" * 200_000, "big.min.js")
         self.assertLess(time.perf_counter() - start, 2)
 
+    def test_local_host_is_the_whole_host_and_inline_comment(self):
+        found = lambda line, f="x.py": [x["severity"] for x in leaks.scan_lines([(1, line)], f)]
+        self.assertTrue(found("postgres://admin:Zq8xPw2LmN@localhost.evil.com/db"))  # was skipped as local
+        self.assertFalse(found("postgres://admin:Zq8xPw2LmN@localhost:5432/db"))
+        self.assertFalse(found("x = 'postgres://admin:Zq8xPw2LmN@db'"))
+        self.assertTrue(found("DB_PASSWORD=Zq8xPw2LmN4v # prod", ".env"))  # the comment hid it
+
 
 if __name__ == "__main__":
     unittest.main()

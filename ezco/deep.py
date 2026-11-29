@@ -38,7 +38,7 @@ def post_json(url, payload, api_key):
 def key_from_env_file(path=".env"):
     """GROQ_API_KEY from a .env file in the current folder, or None. Never printed."""
     try:
-        with open(path, encoding="utf-8-sig") as f:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:  # a cp1252 byte crashed the commit hook
             for line in f:
                 name, _, value = line.strip().removeprefix("export ").partition("=")
                 if name.strip() == "GROQ_API_KEY" and value.strip():

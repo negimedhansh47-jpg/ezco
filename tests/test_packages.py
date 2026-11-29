@@ -110,6 +110,10 @@ class AssessTests(unittest.TestCase):
             self.assertEqual(packages.pypi_info("zq")["weekly_downloads"], 0)
         with mock.patch.object(packages, "fetch_json", side_effect=lambda u: fake(u, limited)):
             self.assertIsNone(packages.pypi_info("zq")["weekly_downloads"])
+        def slow(url):
+            raise TimeoutError  # a read timeout is not a URLError: it marked a real package "could not check"
+        with mock.patch.object(packages, "fetch_json", side_effect=lambda u: fake(u, slow)):
+            self.assertIsNone(packages.pypi_info("zq")["weekly_downloads"])
         with mock.patch.object(packages, "fetch_json", side_effect=lambda u: {"time": {}} if "registry" in u else None):
             self.assertEqual(packages.npm_info("zq")["weekly_downloads"], 0)
 

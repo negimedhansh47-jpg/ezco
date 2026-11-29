@@ -116,6 +116,14 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(deps, [("b", "npm")])
         self.assertIn("not valid JSON", mcp_check.check_config("mcp.json", "{oops")[0][0]["reason"])
 
+    def test_odd_args_and_http_hosts(self):
+        servers = {"a": {"command": "npx", "args": None}, "b": {"command": "x", "args": 5},  # crashed with TypeError
+                   "c": {"url": "http://localhost.evil.com/x"}, "d": {"url": "HTTP://evil.com"},
+                   "e": {"url": "http://localhost:3000/x"}}
+        warned = [f["where"] for f in mcp_check.check_servers("m.json", servers)[0]]
+        self.assertEqual(warned, ["m.json (server 'c')", "m.json (server 'd')"])
+        self.assertEqual(mcp_check.launched_package("uvx", ["foo~=1.0"])[0], "foo")
+
 
 if __name__ == "__main__":
     unittest.main()

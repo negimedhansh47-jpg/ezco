@@ -143,7 +143,7 @@ def pypi_info(name):
         stats = fetch_json(f"https://pypistats.org/api/packages/{normalize(name)}/recent")
         # 404 = no record yet: true of every package on its first day, so it means 0, not "unknown"
         downloads = stats["data"]["last_week"] if stats else 0
-    except (urllib.error.URLError, KeyError, ValueError):
+    except (OSError, KeyError, ValueError, TypeError):  # OSError: URLError and a read timeout (not a URLError)
         downloads = None  # stats are a bonus; never fail the check because of them
     return {"created": min(upload_times) if upload_times else None,
             "weekly_downloads": downloads}
@@ -158,7 +158,7 @@ def npm_info(name):
         stats = fetch_json("https://api.npmjs.org/downloads/point/last-week/"
                            + urllib.parse.quote(name, safe="@/"))
         downloads = stats["downloads"] if stats else 0  # 404 = no record yet, as on PyPI
-    except (urllib.error.URLError, KeyError, ValueError):
+    except (OSError, KeyError, ValueError, TypeError):
         downloads = None  # e.g. 429: npm rate-limits this API, so a failed fetch stays "unknown"
     return {"created": parse_time(created) if created else None,
             "weekly_downloads": downloads}

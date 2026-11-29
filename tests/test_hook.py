@@ -2,7 +2,6 @@
 
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,6 +59,21 @@ class HookTests(unittest.TestCase):
         self.write("requirements.txt", "requests\nnumpy\n")
         _, deps, _ = cli.staged()
         self.assertEqual(deps, [("numpy", "pypi")])
+
+    def test_added_lines_that_look_like_diff_syntax_are_still_checked(self):
+        # "++ x" shows as "+++ x" in the diff and was read as a file header; U+2028 split the line in two;
+        # diff.noprefix in the user's config dropped the "b/" every name was expected to have
+        run("git", "config", "diff.noprefix", "true", cwd=self.repo)
+        self.write("a.py", f"++ x\nKEY = '{AWS}'\n")
+        self.write("b.py", f"x = 1 KEY = '{AWS}'\n")
+        self.write("c.py", f"KEY = '{AWS}'\n")
+        findings, _, review = cli.staged()
+        self.assertEqual(sorted({f["where"].split(":")[0] for f in findings}), ["a.py", "b.py", "c.py"])
+        self.assertNotIn(AWS, review)
+
+    def test_deep_text_is_redacted_per_line(self):
+        self.write("x.env", "API_KEY=hunter2hunter2xyz\n")  # the "1: " prefix hid it from the line-start rule
+        self.assertNotIn("hunter2hunter2xyz", cli.staged()[2])
 
     def test_ezcoignore(self):
         self.write(".ezcoignore", "demo/\n")

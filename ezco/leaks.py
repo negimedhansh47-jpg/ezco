@@ -33,7 +33,7 @@ KEYWORD = r"(password|passwd|pwd|secret|secret[_-]?key|api[_-]?key|access[_-]?ke
 # `password = "..."` in any file.
 GENERIC = re.compile(r"(?:(?<=[_-])|\b)" + KEYWORD + r"""["']?\s*[:=]\s*["']([^"'\s]{8,})["']""", re.IGNORECASE)
 # `API_KEY=abc123` without quotes: only in config files, where code like `token = get()` can't appear.
-UNQUOTED = re.compile(r"^\s*(?:export\s+)?[\w-]*?" + KEYWORD + r"\s*[:=]\s*([^\s\"'#]{8,})\s*$", re.IGNORECASE)
+UNQUOTED = re.compile(r"^\s*(?:export\s+)?[\w-]*?" + KEYWORD + r"\s*[:=]\s*([^\s\"'#]{8,})\s*(?:#.*)?$", re.IGNORECASE)  # `# prod` after it hid it
 # .npmrc/.pypirc/.netrc and ~/.aws/credentials hold unquoted secrets too
 CONFIG_FILE = re.compile(r"(^|[\\/])(\.env[^\\/]*|\.npmrc|\.pypirc|\.netrc|credentials)$|\.(ya?ml|ini|cfg|conf|properties|toml)$",
                          re.IGNORECASE)
@@ -45,7 +45,8 @@ PLACEHOLDER = re.compile(r"(?i)your|example|xxxx|changeme|dummy|placeholder|reda
 # Every part has a length cap: an open-ended `*` here re-scanned whole lines and froze on minified files.
 URL_CREDS = re.compile(r"\b[a-z][a-z0-9+.-]{0,20}://[^\s:/@'\"]{1,100}:([^\s/@'\"]{6,200})@([^\s/:'\"?]{1,200})",
                        re.IGNORECASE)
-LOCAL_HOST = re.compile(r"^(localhost|127\.|0\.0\.0\.0|host\.docker\.internal|[^.]+$)")  # no dot = docker service name
+# whole host only: a prefix match let localhost.evil.com count as local. No dot = docker service name.
+LOCAL_HOST = re.compile(r"^(localhost|127\.[\d.]+|0\.0\.0\.0|host\.docker\.internal|[^.]+)(?![\w.-])", re.IGNORECASE)
 JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
 
 IGNORE_MARK = "ezco:ignore"  # put this in a comment to silence a line on purpose

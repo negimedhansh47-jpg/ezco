@@ -43,16 +43,22 @@ def head_text(path):
 
 def added_lines():
     """{path: [(line_number, text), ...]} for every line this commit adds."""
-    _, diff = git("diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR")
-    result, path, line_number = {}, None, 0
-    for line in diff.splitlines():
-        if line.startswith("+++ "):
+    # fixed prefixes: diff.noprefix / diff.mnemonicPrefix in the user's config made every name miss "b/"
+    _, diff = git("diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR",
+                  "--src-prefix=a/", "--dst-prefix=b/")
+    result, path, line_number, header = {}, None, 0, False
+    # split("\n"), not splitlines(): that also splits at U+2028 and \x0c inside a line, hiding the rest of it
+    for line in diff.split("\n"):
+        if line.startswith("diff --git "):
+            header = True
+        elif header and line.startswith("+++ "):  # outside a header, "+++ x" is an added line "++ x"
             # git adds a trailing tab when the filename has a space; "+++ /dev/null" = deleted file
             name = line[4:].rstrip("\t")
             if name.startswith('"'):  # names with " \ tab or newline come C-quoted: "b/a\"b.env"; 0.1.0 skipped them
                 name = codecs.escape_decode(name[1:-1].encode("utf-8"))[0].decode("utf-8", errors="replace")
             path = name[2:] if name.startswith("b/") else None
         elif line.startswith("@@"):
+            header = False
             line_number = int(re.search(r"\+(\d+)", line).group(1))
         elif line.startswith("+") and path:
             result.setdefault(path, []).append((line_number, line[1:]))

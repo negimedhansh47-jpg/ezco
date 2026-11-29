@@ -21,6 +21,13 @@ class DeepTests(unittest.TestCase):
             return {"choices": [{"message": {"content": answer}}]}
         return post, sent
 
+    def test_env_file_with_a_non_utf8_byte(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, ".env")
+            with open(path, "wb") as f:
+                f.write(b"X=\xe9\nGROQ_API_KEY=abc\n")  # crashed the commit hook with UnicodeDecodeError
+            self.assertEqual(deep.key_from_env_file(path), "abc")
+
     @mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-key"})
     def test_secrets_never_leave_the_machine(self):
         post, sent = self.fake_post("[]")

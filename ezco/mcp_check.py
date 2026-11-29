@@ -201,7 +201,8 @@ def check_servers(path, servers):
             continue
         where = f"{path} (server '{server_name}')"
         command = str(server.get("command", ""))
-        args = [str(a) for a in server.get("args", [])]
+        args = server.get("args")
+        args = [str(a) for a in args] if isinstance(args, list) else []  # "args": null crashed the hook
         full = " ".join([command] + args)
         url = str(server.get("url", ""))
 
@@ -213,7 +214,7 @@ def check_servers(path, servers):
                 findings.append({"severity": "WARN", "where": where,
                                  "reason": f"'{name}' is not pinned to a version - a future update could "
                                            "silently change its tools (rug pull). Pin it, e.g. name@1.2.3"})
-        if url.startswith("http://") and not re.match(r"http://(localhost|127\.0\.0\.1|\[::1\])", url):
+        if re.match(r"http://", url, re.I) and not re.match(r"http://(localhost|127\.0\.0\.1|\[::1\])([:/]|$)", url, re.I):
             findings.append({"severity": "WARN", "where": where,
                              "reason": "remote server over plain http:// - traffic can be read or changed"})
         if runs_download(full):
@@ -238,5 +239,5 @@ def launched_package(runner, args):
         if at == -1:
             return spec, "npm", False
         return spec[:at], "npm", bool(re.match(r"\d", spec[at + 1:]))  # "@latest" or "@^1" is not a pin
-    name = re.split(r"[=<>@\[]", spec, maxsplit=1)[0]
+    name = re.split(r"[=<>!~@\[;]", spec, maxsplit=1)[0]  # same split as gate.package_name (foo~=1.0 -> foo)
     return name, "pypi", "==" in spec or "@" in spec

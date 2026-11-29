@@ -20,7 +20,6 @@ SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 HARNESS_FILES = {(".claude", "settings.json"), (".claude", "settings.local.json"), (".cursor", "hooks.json"),
                  (".codex", "hooks.json"), (".codex", "config.toml"), (".gemini", "settings.json")}
 # Hook commands no honest project needs: sending data out, running encoded or downloaded code.
-# Hook commands no honest project needs: sending data out, running encoded or downloaded code.
 # Each test is "find the downloader once, then look after it": the old single `curl.*-d` regex took 11 s on a 40 KB line.
 UPLOAD = re.compile(r"\s-d\b|--data|\s-F\b|--form|\s-T\b|--upload-file|--post-(data|file)|-method\s+post|\s-body\b",
                     re.IGNORECASE)
