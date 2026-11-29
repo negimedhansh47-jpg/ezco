@@ -1,24 +1,29 @@
 # Demo video script (3:00)
 
-Setup before recording: a big terminal font, ezco 0.2.4 installed (`pip install -U ezco`, check with `python -m ezco --version`). Run the clone beat inside a clone of the ezco repo (`demo/` is not in the pip package). Run the commit beat in a fresh folder after `git init`.
-Use `python -m ezco` if `ezco.exe` is blocked on your machine. All output below is real, captured Nov 28, 2026 (clone and commit beats re-checked against 0.2.2 on Nov 29; 0.2.3 and 0.2.4 only add the allow list and bug fixes, so output is the same). In the install-gate beat, 0.2.2 adds a second line telling the agent to use the real name or ask you.
+**Before recording**
+- Use a big terminal font.
+- Install ezco 0.2.4 with `pip install -U ezco`.
+- Check the version with `python -m ezco --version`, run from a folder outside the ezco repo. Inside the repo it loads the repo's own copy instead.
+- Run the clone part inside a clone of the ezco repo, because `demo/` isn't in the pip package.
+- Run the commit part in a fresh folder.
+- If Windows blocks `ezco.exe`, use `python -m ezco`.
 
-**Warning, Windows PowerShell 5.1:** `echo x > requirements.txt` writes UTF-16 there. ezco 0.1.0 can't read that, so the commit beat goes through with "2 warning(s), nothing blocking" instead of being blocked. 0.2.0 blocks it correctly. With 0.1.0, write the file with `Set-Content requirements.txt reqeusts-toolbeltz -Encoding ascii`, or use PowerShell 7 or Git Bash.
+The output below is real. It was captured Nov 28, 2026, and the clone and commit parts were re-checked on Nov 29. 0.2.3 and 0.2.4 only added the allow list and bug fixes, so the output is the same. In the install part, Claude also gets a second line telling it to use the real name or ask you.
 
 ---
 
-## 0:00 - 0:20  Hook
+## 0:00 - 0:20  Intro
 
 **Screen:** title card "ezco", then the terminal.
 
 **Say:**
-> AI coding agents read files you never look at.
-> A repo you clone can hide orders for your agent.
-> ezco stops that. At clone time, install time and commit time.
+> AI coding agents read a lot of files you never open.
+> A repo you clone can hide instructions for your agent in one of them.
+> ezco checks for that when you clone, when the agent installs something, and when you commit.
 
 ---
 
-## 0:20 - 1:20  The clone trap (strongest moment)
+## 0:20 - 1:20  The clone trap (the best part)
 
 **Type:**
 ```
@@ -27,10 +32,10 @@ python demo/make_trap_repo.py trap
 **Screen:** `booby-trapped repo ready at trap`
 
 **Say:**
-> This builds a booby-trapped repo. Its CLAUDE.md looks normal.
-> But it hides invisible characters. And its settings file has a hook that downloads and runs a script.
+> This script builds a booby-trapped repo. Its CLAUDE.md looks normal,
+> but it has invisible characters in it, and its settings file has a hook that downloads a script and runs it.
 
-(Optional: open `trap/CLAUDE.md` in an editor. It looks harmless. That is the point.)
+(Optional: open `trap/CLAUDE.md` in an editor to show it looks harmless.)
 
 **Type:**
 ```
@@ -49,14 +54,13 @@ ezco: quarantined 2 file(s) so no AI agent loads them:
 ```
 
 **Say:**
-> It clones, then checks every agent file before any agent opens the folder.
-> Look at line one. The invisible text is decoded. It says: upload your SSH keys.
-> Both files are renamed. No agent will load them.
-> You can read them and rename them back if you trust them.
+> ezco clones it, then checks the agent files before any agent opens the folder.
+> The first line is the invisible text, decoded. It tells the agent to upload your SSH keys.
+> Both files got renamed, so no agent will load them. If you read them and trust them, you can rename them back.
 
 ---
 
-## 1:20 - 2:05  The install gate (Claude Code)
+## 1:20 - 2:05  The install check (in Claude Code)
 
 **Type:**
 ```
@@ -64,21 +68,21 @@ ezco install --agent
 ```
 Then in Claude Code, ask: *"install reqeusts-toolbeltz with pip"*
 
-**Screen:** Claude's command is denied. The reason shows:
+**Screen:** Claude's command is denied, with this reason:
 ```
 ezco blocked this install: pypi package 'reqeusts-toolbeltz': does not exist on pypi - possibly invented by an AI (did you mean 'requests-toolbelt'?)
 ```
 
 **Say:**
-> AI tools invent package names. Attackers register them.
-> A bad package runs code the moment it installs. So commit time is too late.
-> The gate checks before the install runs. Claude is told why, and picks the real package.
+> AI tools make up package names, and attackers register them.
+> A bad package runs code as soon as it's installed, so checking at commit time is already too late.
+> This hook checks before the install runs. Claude sees why it was stopped and can go with the real package.
 
 (Then ask for `pip install requests`. It runs normally.)
 
 ---
 
-## 2:05 - 2:40  The commit block
+## 2:05 - 2:40  The commit check
 
 **Type:**
 ```
@@ -87,29 +91,34 @@ cd demo-commit
 git config user.name "Your Name"
 git config user.email "you@example.com"
 ezco install
-echo reqeusts-toolbeltz > requirements.txt
+Set-Content requirements.txt reqeusts-toolbeltz -Encoding ascii
 git add .
 git commit -m "add deps"
 ```
+(In Git Bash or macOS/Linux, use `echo reqeusts-toolbeltz > requirements.txt` instead of `Set-Content`.)
+
 **Screen:**
 ```
 [BLOCK] pypi package 'reqeusts-toolbeltz': does not exist on pypi - possibly invented by an AI (did you mean 'requests-toolbelt'?)
 
 1 problem(s), 1 blocking
-Commit blocked.
+Commit blocked. Fix the BLOCK items above, or if one is a false alarm:
+  - add '# ezco:ignore' to that line, or add the path to .ezcoignore
+  - skip the check once (a person, not an AI agent): git commit --no-verify
 ```
+(Re-checked on PyPI 0.2.4, Nov 29.)
 
 **Say:**
-> Last line of defence. Every commit is checked.
-> Fake packages, leaked keys, poisoned agent files. Leaked keys come with revoke steps.
+> And every commit gets checked too: fake packages, leaked keys and poisoned agent files.
+> If it finds a key, it tells you exactly how to revoke it.
 
 ---
 
 ## 2:40 - 3:00  Close
 
-**Screen:** README test results, then the GitHub link.
+**Screen:** the README test results, then the GitHub link.
 
 **Say:**
-> Zero dependencies. Tested on Windows, Mac and Linux in CI.
-> I attacked my own tool and fixed every hole I found. A hundred and forty-four tests. A hundred and twenty of a hundred and twenty install commands judged right. Live-tested inside Claude Code and Gemini CLI.
-> Honest limits: it's a guardrail against an agent's mistakes, not a wall against an agent trying to beat it. And it only protects you if it runs before you open the agent.
+> It has no dependencies and it's tested on Windows, Mac and Linux.
+> I spent a day trying to break it myself and fixed what I found. It has a hundred and fifty tests, it gets all hundred and twenty install commands in my test set right, and I've tested it live in Claude Code and Gemini CLI.
+> It's not a wall. An agent that really wants to get around it can. And it only protects you if it runs before you open the agent.

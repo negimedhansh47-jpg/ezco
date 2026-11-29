@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ezco - a guard for the doors your AI agent walks through</title>
+<title>ezco - checks what your AI coding agent clones, installs and commits</title>
 <meta name="description" content="ezco checks the repos you clone, the packages your agent installs and the commits it writes. Free, open source, zero dependencies.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,9 +41,9 @@
     <h1 class="headline">
       <span class="headline__a">Your agent</span>
       <span class="headline__b">reads everything.</span>
-      <span class="headline__c">Who reads it first?</span>
+      <span class="headline__c">ezco reads it first.</span>
     </h1>
-    <p class="lede">A repo can whisper orders to your AI agent. A package name it made up can belong to an attacker. A key can slip into a commit at 2&nbsp;a.m. ezco stands at all three doors, so you don&rsquo;t have to.</p>
+    <p class="lede">A repo can hide instructions for your AI agent. A package name the agent made up can belong to an attacker. And API keys end up in commits. ezco checks for all three: when you clone, when the agent installs something, and when you commit.</p>
 
     <div class="install">
       <code id="cmd">pip install ezco</code>
@@ -76,38 +76,38 @@
 
 <div class="bands" aria-hidden="true">
   <div class="band band--back"><div class="band__track"><span>clone &#9670; install &#9670; commit &#9670; clone &#9670; install &#9670; commit &#9670; </span><span>clone &#9670; install &#9670; commit &#9670; clone &#9670; install &#9670; commit &#9670; </span></div></div>
-  <div class="band band--front"><div class="band__track"><span>nothing gets in unread &#9670; nothing gets in unread &#9670; </span><span>nothing gets in unread &#9670; nothing gets in unread &#9670; </span></div></div>
+  <div class="band band--front"><div class="band__track"><span>pip install ezco &#9670; pip install ezco &#9670; </span><span>pip install ezco &#9670; pip install ezco &#9670; </span></div></div>
 </div>
 
 <section class="doors" id="doors">
-  <h2 class="section-title reveal">Three doors.<br><em>One guard.</em></h2>
+  <h2 class="section-title reveal">What it<br><em>checks.</em></h2>
 
   <article class="door door--1 reveal" data-tilt>
     <span class="door__num" aria-hidden="true">01</span>
     <h3>The repo you clone</h3>
-    <p>A stranger&rsquo;s repo can talk to your agent behind your back: invisible characters in <code>CLAUDE.md</code>, a settings hook that pipes a script straight into your shell. <code>ezco clone</code> reads those files before any agent opens the folder and moves the dangerous ones out of reach. Nothing is deleted. You can always rename them back.</p>
+    <p>Someone else&rsquo;s repo can carry instructions for your agent, like invisible characters in <code>CLAUDE.md</code>, or a settings hook that downloads a script and runs it. <code>ezco clone</code> checks those files before any agent opens the folder and renames the dangerous ones so no agent loads them. Nothing is deleted, and you can rename them back.</p>
     <code class="door__out"><span class="ok">CLAUDE.md -&gt; CLAUDE.md.quarantined</span></code>
   </article>
 
   <article class="door door--2 reveal" data-tilt>
     <span class="door__num" aria-hidden="true">02</span>
     <h3>The package it installs</h3>
-    <p>AI tools invent package names. One study of 576,000 code samples caught it happening about one time in five, and attackers register those names. A bad package runs code the moment it installs, so the gate stops the command before it runs and tells the agent what it probably meant. Names that don&rsquo;t exist, typos of popular ones, and brand-new packages almost nobody uses are all stopped. That last rule is strict by design: it also stops most real packages under a month old from small projects, so the agent is told to ask you. Names you trust go in <code>~/.ezco-allow</code>, one per line.</p>
+    <p>AI tools make up package names (about 1 in 5 code samples in one study of 576,000), and attackers register those names. A bad package runs code as soon as it&rsquo;s installed, so ezco checks before the install runs and tells the agent why it was stopped. It stops names that don&rsquo;t exist, typos of popular packages, and brand-new packages almost nobody uses. That last rule is strict on purpose and also stops real packages under a month old from small projects, so the agent is told to ask you. Put names you trust in <code>~/.ezco-allow</code>.</p>
     <code class="door__out"><span class="bad">ezco blocked this install:</span> pypi package 'reqeusts-toolbeltz': does not exist on pypi - possibly invented by an AI (did you mean 'requests-toolbelt'?)</code>
   </article>
 
   <article class="door door--3 reveal" data-tilt>
     <span class="door__num" aria-hidden="true">03</span>
     <h3>The commit it writes</h3>
-    <p>The last door. Every line a commit adds is read for fake packages, live keys and poisoned agent files. If a key leaks, you don&rsquo;t just get a warning. You get the exact page where you revoke it.</p>
+    <p>Every line a commit adds is checked for fake packages, leaked keys and poisoned agent files. If it finds a key, it gives you the link to the page where you revoke it.</p>
     <code class="door__out"><span class="bad">Commit blocked.</span> Fix the BLOCK items above</code>
   </article>
 </section>
 
 <section class="receipts" aria-labelledby="receipts-h">
-  <h2 id="receipts-h" class="section-title section-title--small reveal">Receipts, not promises.</h2>
+  <h2 id="receipts-h" class="section-title section-title--small reveal">Test results.</h2>
   <ul class="receipts__list">
-    <li class="receipt reveal"><b><span class="count" data-to="88">88</span><small>/91</small></b><span>hand-labelled repos and agent configs called right. 70 were written by an AI that never saw the code, 21 were added while fixing</span></li>
+    <li class="receipt reveal"><b><span class="count" data-to="88">88</span><small>/91</small></b><span>hand-labelled repos and agent configs judged correctly. 70 were written by an AI that hadn&rsquo;t seen the code, and 21 were added while I fixed bugs</span></li>
     <li class="receipt reveal"><b><span class="count" data-to="2">2</span><small>/500</small></b><span>real agent files from public repos quarantined. Both are security guides that quote an attack</span></li>
     <li class="receipt reveal"><b><span class="count" data-to="120">120</span><small>/120</small></b><span>install commands judged correctly by the gate, including sudo, bash -c, Windows paths and heredoc commit messages</span></li>
     <li class="receipt reveal"><b><span class="count" data-to="150">150</span></b><span>automated tests, run on Linux, macOS and Windows</span></li>
@@ -117,7 +117,7 @@
 
 <section class="agents" id="agents" aria-labelledby="agents-h">
   <div class="agents__inner">
-    <h2 id="agents-h" class="section-title reveal">Which agents it watches.</h2>
+    <h2 id="agents-h" class="section-title reveal">Which agents it covers.</h2>
     <div class="table-card reveal">
       <div class="table-scroll" tabindex="0" role="region" aria-labelledby="agents-h">
       <table>
@@ -129,7 +129,7 @@
         </tbody>
       </table>
       </div>
-      <p class="table-note">Why no Cursor gate? Cursor&rsquo;s docs don&rsquo;t say whether a hook that answers &ldquo;allow&rdquo; skips your approval prompt. If it does, a gate would quietly make Cursor less safe. So it isn&rsquo;t there.</p>
+      <p class="table-note">Why no Cursor gate? Cursor&rsquo;s docs don&rsquo;t say whether a hook that answers &ldquo;allow&rdquo; skips your approval prompt. If it does, the gate would make Cursor less safe, so I left it out.</p>
     </div>
   </div>
 </section>
@@ -147,19 +147,19 @@
 
 <section class="cta" aria-labelledby="cta-h">
   <div class="shape cta__shard" aria-hidden="true"></div>
-  <h2 id="cta-h" class="cta__title reveal">Go on.<br>Try to sneak something past it.</h2>
+  <h2 id="cta-h" class="cta__title reveal">Try the<br>demo yourself.</h2>
   <div class="install install--big reveal">
     <code id="cmd2">git clone https://github.com/negimedhansh47-jpg/ezco; cd ezco; python demo/make_trap_repo.py trap; ezco clone trap victim</code>
     <button class="copy" type="button" data-copy="cmd2">Copy</button>
     <span class="copied" role="status" aria-live="polite"></span>
   </div>
-  <a class="cta__gh reveal" href="https://github.com/negimedhansh47-jpg/ezco">Read every line on GitHub</a>
+  <a class="cta__gh reveal" href="https://github.com/negimedhansh47-jpg/ezco">Source code on GitHub</a>
 </section>
 
 </main>
 
 <footer class="foot">
-  <span>ezco. MIT licence. Built solo for GenHacks 2026.</span>
+  <span>ezco. MIT licence. Built solo for GenHacks 2026, started Nov 27, 2026.</span>
   <a href="https://github.com/negimedhansh47-jpg/ezco/blob/main/README.md">Full README and test results</a>
 </footer>
 

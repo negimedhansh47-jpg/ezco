@@ -2,6 +2,8 @@
 
 Hostile review of ezco 0.1.0 (PyPI) and its site. Every fix below shipped in **ezco 0.2.0** (PyPI, Nov 28, 2026), except the "Proposals" section and the heredoc fix, which are in **ezco 0.2.1** (PyPI, Nov 28, 2026).
 
+This is a log from Nov 28, so its numbers are from that day. For the current state, see the README and [CHANGELOG.md](../CHANGELOG.md).
+
 Baseline before any change: 98 tests, corpus clone 37/40, harness 30/30, install gate 40/40.
 
 ## Part 3: first-run tool UX (PyPI 0.1.0, fresh venv, Windows PowerShell 5.1)

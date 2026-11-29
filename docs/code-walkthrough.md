@@ -12,8 +12,8 @@ Everything lives in `ezco/`. Each file does one job. They share one idea: a chec
 
 ## `packages.py` - fake and typo packages
 - **What:** finds packages in `requirements.txt`, `pyproject.toml`, `package.json`, then asks PyPI or npm if each one is real.
-- **Key functions:** `check_one()` looks up one package. `lookalike()` compares the name to the top 5,000 popular ones with `edit_distance()` (how many letters you must change). `assess()` turns that into BLOCK or WARN.
-- **Why:** popular names are skipped instantly (no network), so commits stay fast. If the registry can't be reached, it only WARNs, so a bad network never stops your work.
+- **Key functions:** `check_one()` looks up one package. `lookalike()` compares the name to the top 5,000 popular ones with `edit_distance()` (how many letters you must change). `assess()` turns that into BLOCK or WARN. `allowed()` reads your `~/.ezco-allow` list, and names on it skip the check.
+- **Why:** popular names are skipped instantly (no network), so commits stay fast. If the registry can't be reached, it only WARNs, so a bad network never stops your work. Inside the install gate, `STRICT_NEW` is switched on, so a brand-new package with almost no downloads is a BLOCK there, not just a WARN.
 
 ## `leaks.py` - leaked secrets
 - **What:** regex patterns for known key formats (AWS, GitHub, OpenAI...), passwords in database URLs, and random-looking strings.
@@ -37,7 +37,7 @@ Everything lives in `ezco/`. Each file does one job. They share one idea: a chec
 
 ## `clone.py` - the clone guard
 - **What:** after `git clone`, checks every agent file and renames dangerous ones to `.quarantined`.
-- **Key functions:** `guard()` finds agent files with `agent_files()`, checks each, and renames the BLOCK ones. `hook_commands()` digs out commands from settings files. `dangerous()` / `HOOK_DANGER` flag commands that upload data or run downloaded code.
+- **Key functions:** `guard()` finds agent files with `agent_files()`, checks each, and renames the BLOCK ones. `hook_commands()` digs out commands from settings files. `dangerous()` and `hook_danger()` flag commands that upload data or run downloaded code.
 - **Why:** an agent loads `CLAUDE.md` the moment it opens a folder and nothing can stop that, so the check must run first. A rename is safe: nothing is deleted, and you can rename it back.
 
 ## `deep.py` - optional LLM review
