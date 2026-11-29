@@ -92,7 +92,7 @@
   <article class="door door--2 reveal" data-tilt>
     <span class="door__num" aria-hidden="true">02</span>
     <h3>The package it installs</h3>
-    <p>AI tools invent package names. One study of 576,000 code samples caught it happening about one time in five, and attackers register those names. A bad package runs code the moment it installs, so the gate stops the command before it runs and tells the agent what it probably meant. Names that don&rsquo;t exist, typos of popular ones, and brand-new packages almost nobody uses are all stopped. That last rule is strict by design: it also stops most real packages under a month old from small projects, so the agent is told to ask you.</p>
+    <p>AI tools invent package names. One study of 576,000 code samples caught it happening about one time in five, and attackers register those names. A bad package runs code the moment it installs, so the gate stops the command before it runs and tells the agent what it probably meant. Names that don&rsquo;t exist, typos of popular ones, and brand-new packages almost nobody uses are all stopped. That last rule is strict by design: it also stops most real packages under a month old from small projects, so the agent is told to ask you. Names you trust go in <code>~/.ezco-allow</code>, one per line.</p>
     <code class="door__out"><span class="bad">ezco blocked this install:</span> pypi package 'reqeusts-toolbeltz': does not exist on pypi - possibly invented by an AI (did you mean 'requests-toolbelt'?)</code>
   </article>
 
@@ -110,9 +110,9 @@
     <li class="receipt reveal"><b><span class="count" data-to="88">88</span><small>/91</small></b><span>hand-labelled repos and agent configs called right. 70 were written by an AI that never saw the code, 21 were added while fixing</span></li>
     <li class="receipt reveal"><b><span class="count" data-to="2">2</span><small>/500</small></b><span>real agent files from public repos quarantined. Both are security guides that quote an attack</span></li>
     <li class="receipt reveal"><b><span class="count" data-to="120">120</span><small>/120</small></b><span>install commands judged correctly by the gate, including sudo, bash -c, Windows paths and heredoc commit messages</span></li>
-    <li class="receipt reveal"><b><span class="count" data-to="144">144</span></b><span>automated tests, run on Linux, macOS and Windows</span></li>
+    <li class="receipt reveal"><b><span class="count" data-to="145">145</span></b><span>automated tests, run on Linux, macOS and Windows</span></li>
   </ul>
-  <p class="fine reveal">Numbers for ezco 0.2.2, the current release.</p>
+  <p class="fine reveal">Numbers for ezco 0.2.3, the current release.</p>
 </section>
 
 <section class="agents" id="agents" aria-labelledby="agents-h">
