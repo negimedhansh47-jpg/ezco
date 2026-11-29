@@ -12,6 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ezco import mcp_check
+
 NEW_DAYS = 30          # younger than this = suspicious
 LOW_DOWNLOADS = 500    # fewer weekly downloads than this = suspicious
 LOOKALIKE_CUTOFF = 0.75  # loose first filter; edit_distance() makes the real decision
@@ -42,6 +44,18 @@ POPULAR = {"pypi": load_popular("pypi"), "npm": load_popular("npm")}
 POPULAR_SET = {eco: set(names) for eco, names in POPULAR.items()}  # fast "is it popular?" lookups
 # ezco itself: new and small on PyPI, so it tripped its own typo rule (close to 'ecos', no download record)
 POPULAR_SET["pypi"].add("ezco")
+# Your own trusted names, one per line (your new package, last week's library). In your home folder, not the repo:
+# a cloned repo could ship its own allow file for the package it wants an agent to install.
+ALLOW_FILE = Path.home() / ".ezco-allow"
+
+
+def allowed(name, ecosystem):
+    try:
+        lines = mcp_check.decode(ALLOW_FILE.read_bytes()).lstrip(chr(0xFEFF)).splitlines()
+    except OSError:
+        return False
+    names = {normalize(ln.split("#")[0].strip(), ecosystem) for ln in lines}
+    return normalize(name, ecosystem) in names - {""}
 
 
 # ---------- reading dependency files ----------
@@ -211,8 +225,8 @@ def check_one(name, ecosystem):
     """Look up one package and return its findings as dicts."""
     if not VALID_NAME[ecosystem].match(name):
         problems = [("WARN", "not a valid package name")]
-    elif normalize(name, ecosystem) in POPULAR_SET[ecosystem]:
-        problems = []  # top-5000 package: known to exist and not new, so skip the slow lookup
+    elif normalize(name, ecosystem) in POPULAR_SET[ecosystem] or allowed(name, ecosystem):
+        problems = []  # top-5000 or on your allow list: skip the slow lookup
     else:
         try:
             info = (pypi_info if ecosystem == "pypi" else npm_info)(name)

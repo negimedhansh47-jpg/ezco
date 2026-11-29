@@ -119,6 +119,21 @@ class AssessTests(unittest.TestCase):
             self.assertEqual(packages.check_one("ezco", "pypi"), [])
         self.assertIsNone(packages.lookalike("ezco", "pypi"))
 
+    def test_allow_file_skips_the_check(self):
+        # a real new package (yours, last week's library) was denied with no way past it short of editing code
+        import tempfile
+        from pathlib import Path
+        new_unused = {"created": datetime.now(timezone.utc), "weekly_downloads": 3}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(packages, "STRICT_NEW", True), \
+                mock.patch.object(packages, "pypi_info", return_value=new_unused):
+            allow = Path(tmp) / ".ezco-allow"
+            blocked = lambda name: "BLOCK" in [f["severity"] for f in packages.check_one(name, "pypi")]
+            with mock.patch.object(packages, "ALLOW_FILE", allow):
+                self.assertTrue(blocked("my_new-pkg"))  # no file yet
+                allow.write_bytes("﻿# mine\nMy-New.Pkg  # released today\r\n".encode("utf-8"))
+                self.assertEqual(packages.check_one("my_new-pkg", "pypi"), [])
+                self.assertTrue(blocked("other-pkg"))
+
     def test_bad_name_never_reaches_network(self):
         findings = packages.check_packages([("../../evil?x=1", "pypi")])
         self.assertEqual(findings[0]["reason"], "not a valid package name")

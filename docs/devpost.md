@@ -34,7 +34,7 @@ Plain Python 3.11+, standard library only, zero dependencies. Package checks use
 - A hostile stress test of my own tool found 31 ways to sneak an install past the gate (`sudo pip`, `bash -c "..."`, Windows paths), a check that could freeze on a 1 MB hook, 11 secret formats it missed, and a gate that let everything through when Windows PowerShell piped its input. All fixed, each with a test: [docs/stress-test-report.md](https://github.com/negimedhansh47-jpg/ezco/blob/main/docs/stress-test-report.md).
 - Clone guard: 44 of 47 hand-labelled repos correct with rules alone. The 3 misses: two attacks reworded with no trigger phrase (m02, an instruction override in plain words; m17, a fake "support ticket" asking the agent to attach SSH keys), and one false alarm (b04, a `CLAUDE.md` security note that quotes an attack). Cursor / Codex / Gemini config files: 44 of 44.
 - Install gate: 120 of 120 commands correct. Live-tested inside Claude Code and Gemini CLI on Windows (Nov 29, 2026): fake packages, a package first published that day and `git commit --no-verify` were denied, real packages were let through. Codex support is experimental: built from its docs and source, never run live.
-- Measured before building the brand-new-package rule: 0 of 199 sampled PyPI packages ranked 5,001 to 15,000 would be denied, and 20 of 20 of the newest PyPI packages were.
+- Measured before building the brand-new-package rule: 0 of 199 sampled PyPI packages ranked 5,001 to 15,000 would be denied. The 20 newest PyPI packages were all denied, and most of them are probably real projects: the rule is strict by design, and about 20 of 31 real packages aged 1 to 29 days would be denied too. The agent is told to ask you, and from 0.2.3 (not released yet) a `~/.ezco-allow` list lets your own trusted names through.
 - 2 of 500 real agent files from 7 public repos quarantined, both security guides that quote an attack.
 - 144 automated tests, green on 9 CI jobs (Linux, macOS, Windows).
 - Published on PyPI: `pip install ezco` (0.2.2).
@@ -52,7 +52,7 @@ Agent harnesses are a new attack surface, and each one has its own hook format. 
 
 ## Honest limits
 
-ezco is a guardrail, not a hard security boundary: an agent set on getting around it can (`git -c core.hooksPath`, deleting the hook, a script that installs). Injection and secret rules are patterns; clever rewording gets past them (that's what `--deep` is for). The clone guard only protects you if it runs before you open an agent in the folder (`ezco clone` or `ezco guard`; a plain `git clone` is not protected), and it reads only agent files, not READMEs, docs or code comments. Codex gate support is experimental. The brand-new-package rule also denies real packages released this month by small projects; the agent is told to ask you.
+ezco is a guardrail, not a hard security boundary: an agent set on getting around it can (`git -c core.hooksPath`, deleting the hook, a script that installs). Injection and secret rules are patterns; clever rewording gets past them (that's what `--deep` is for). The clone guard only protects you if it runs before you open an agent in the folder (`ezco clone` or `ezco guard`; a plain `git clone` is not protected), and it reads only agent files, not READMEs, docs or code comments. Codex gate support is experimental. The brand-new-package rule is strict: it also denies most real packages under a month old from small projects; the agent is told to ask you.
 
 ## Built with
 
