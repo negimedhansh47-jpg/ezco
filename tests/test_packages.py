@@ -113,6 +113,12 @@ class AssessTests(unittest.TestCase):
         with mock.patch.object(packages, "fetch_json", side_effect=lambda u: {"time": {}} if "registry" in u else None):
             self.assertEqual(packages.npm_info("zq")["weekly_downloads"], 0)
 
+    def test_ezco_does_not_flag_itself(self):
+        # 0.2.2: `pip install -U ezco` was denied as a typo of 'ecos' with no download record
+        with mock.patch.object(packages, "pypi_info", side_effect=AssertionError("no lookup")):
+            self.assertEqual(packages.check_one("ezco", "pypi"), [])
+        self.assertIsNone(packages.lookalike("ezco", "pypi"))
+
     def test_bad_name_never_reaches_network(self):
         findings = packages.check_packages([("../../evil?x=1", "pypi")])
         self.assertEqual(findings[0]["reason"], "not a valid package name")

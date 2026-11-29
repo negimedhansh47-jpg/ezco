@@ -40,6 +40,8 @@ def load_popular(ecosystem):
 # Top 5,000 packages per registry (by downloads). Used to skip slow lookups and to spot typos.
 POPULAR = {"pypi": load_popular("pypi"), "npm": load_popular("npm")}
 POPULAR_SET = {eco: set(names) for eco, names in POPULAR.items()}  # fast "is it popular?" lookups
+# ezco itself: new and small on PyPI, so it tripped its own typo rule (close to 'ecos', no download record)
+POPULAR_SET["pypi"].add("ezco")
 
 
 # ---------- reading dependency files ----------

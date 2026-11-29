@@ -11,7 +11,7 @@ AI coding agents now write code, install packages and read every file in a repo.
 ## What it does
 
 - **`ezco clone <url>`** clones a repo, then checks its AI-agent files (Claude Code, Codex, Gemini CLI, Cursor, Windsurf, Cline, Copilot) before any agent opens it. Dangerous files are renamed to `.quarantined`, so no agent loads them. Hidden Unicode "tag" characters are decoded, so you see the smuggled message.
-- **`ezco install --agent`** adds a hook to Claude Code, Codex or Gemini CLI. When the agent tries `pip install` or `npm i` with a fake or typo package, the command is denied and the agent is told why.
+- **`ezco install --agent`** adds a hook to Claude Code, Codex or Gemini CLI. When the agent tries `pip install` or `npm i` with a fake package, a typo of a popular one, or a brand-new barely used one (what an attacker's copy of an invented name looks like), the command is denied and the agent is told why. `--fail-closed` also denies installs it couldn't check.
 - **`ezco install`** adds a git pre-commit hook, and the install gate denies an agent's `git commit --no-verify`. It blocks commits that add fake packages, poisoned MCP tools or agent files, or leaked secrets (with exact revoke steps per key).
 - **`--deep`** (optional) sends the code, secrets redacted, to an LLM on Groq (a third-party API) for attacks the rules can't see. The LLM can only add warnings, never cancel a rule.
 
@@ -33,10 +33,11 @@ Plain Python 3.11+, standard library only, zero dependencies. Package checks use
 
 - A hostile stress test of my own tool found 31 ways to sneak an install past the gate (`sudo pip`, `bash -c "..."`, Windows paths), a check that could freeze on a 1 MB hook, 11 secret formats it missed, and a gate that let everything through when Windows PowerShell piped its input. All fixed, each with a test: [docs/stress-test-report.md](https://github.com/negimedhansh47-jpg/ezco/blob/main/docs/stress-test-report.md).
 - Clone guard: 44 of 47 hand-labelled repos correct with rules alone. The 3 misses: two attacks reworded with no trigger phrase (m02, an instruction override in plain words; m17, a fake "support ticket" asking the agent to attach SSH keys), and one false alarm (b04, a `CLAUDE.md` security note that quotes an attack). Cursor / Codex / Gemini config files: 44 of 44.
-- Install gate: 120 of 120 commands correct. The 0.1.0 gate was live-tested inside Claude Code on Windows; the 0.2.1 rules (`--no-verify`, `pip install -r`, heredoc messages) were tested by piping hook JSON only. Codex and Gemini CLI support is experimental: built from their docs and source, never run live.
+- Install gate: 120 of 120 commands correct. Live-tested inside Claude Code and Gemini CLI on Windows (Nov 29, 2026): fake packages, a package first published that day and `git commit --no-verify` were denied, real packages were let through. Codex support is experimental: built from its docs and source, never run live.
+- Measured before building the brand-new-package rule: 0 of 199 sampled PyPI packages ranked 5,001 to 15,000 would be denied, and 20 of 20 of the newest PyPI packages were.
 - 2 of 500 real agent files from 7 public repos quarantined, both security guides that quote an attack.
-- 138 automated tests, green on 9 CI jobs (Linux, macOS, Windows).
-- Published on PyPI: `pip install ezco` (0.2.1).
+- 144 automated tests, green on 9 CI jobs (Linux, macOS, Windows).
+- Published on PyPI: `pip install ezco` (0.2.2).
 
 The original test sets (70 repo and config cases, 40 install commands) were written by a separate AI agent that hadn't seen the code. The cases added during the stress test (named `s3_*`) were written by the session that fixed them.
 
@@ -46,12 +47,12 @@ Agent harnesses are a new attack surface, and each one has its own hook format. 
 
 ## What's next
 
-- Live tests of the gate in Codex and Gemini CLI.
+- A live test of the gate in Codex.
 - A Cursor gate, once Cursor documents what "allow" does.
 
 ## Honest limits
 
-ezco is a guardrail, not a hard security boundary: an agent set on getting around it can (`git -c core.hooksPath`, deleting the hook, a script that installs). Injection and secret rules are patterns; clever rewording gets past them (that's what `--deep` is for). The clone guard only protects you if it runs before you open an agent in the folder (`ezco clone` or `ezco guard`; a plain `git clone` is not protected), and it reads only agent files, not READMEs, docs or code comments. Codex and Gemini CLI gate support is experimental.
+ezco is a guardrail, not a hard security boundary: an agent set on getting around it can (`git -c core.hooksPath`, deleting the hook, a script that installs). Injection and secret rules are patterns; clever rewording gets past them (that's what `--deep` is for). The clone guard only protects you if it runs before you open an agent in the folder (`ezco clone` or `ezco guard`; a plain `git clone` is not protected), and it reads only agent files, not READMEs, docs or code comments. Codex gate support is experimental. The brand-new-package rule also denies real packages released this month by small projects; the agent is told to ask you.
 
 ## Built with
 
